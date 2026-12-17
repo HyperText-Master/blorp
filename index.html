@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Blorp UI — Mobile &amp; Desktop Live Library Test</title>
+  <style>
+    :root {
+      --bg-ui: #0b0f18;
+      --panel-bg: #101624;
+      --panel-border: rgba(255, 255, 255, 0.1);
+      --text-main: #f3f6fc;
+      --text-muted: #94a3b8;
+      --accent: #569dff;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-ui);
+      color: var(--text-main);
+      overflow-x: hidden;
+    }
+
+    .file-warning {
+      display: none;
+      padding: 14px 16px;
+      background: #7f1d1d;
+      color: #fee2e2;
+      font-size: 13px;
+      line-height: 1.5;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .app-shell {
+      display: grid;
+      grid-template-columns: 1fr 370px;
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    @media (max-width: 1023px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+      .studio-panel {
+        border-left: none !important;
+        border-top: 1px solid var(--panel-border);
+        max-height: none !important;
+        overflow-y: visible !important;
+      }
+    }
+
+    /* ================= STAGE & TOPBAR ================= */
+    .stage-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      overflow: hidden;
+    }
+
+    .stage-topbar {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      background: rgba(12, 16, 26, 0.9);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    @media (min-width: 768px) {
+      .stage-topbar {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 12px 18px;
+      }
+    }
+
+    .brand-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: linear-gradient(135deg, #4b8dff, #35d4b6);
+      color: #06101c;
+    }
+
+    .engine-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #dbe6fb;
+    }
+
+    .engine-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #33e09b;
+      box-shadow: 0 0 8px #33e09b;
+    }
+    .engine-dot.fallback {
+      background: #f5b642;
+      box-shadow: 0 0 8px #f5b642;
+    }
+
+    .scene-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .scene-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .scene-tab {
+      flex-shrink: 0;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #dbe6fb;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .scene-tab.active {
+      background: #ffffff;
+      color: #0f172a;
+      border-color: #ffffff;
+    }
+
+    /* ================= BACKDROP SCENES ================= */
+    .stage-viewport {
+      position: relative;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .scene-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    .scene-layer[hidden] {
+      display: none;
+    }
+
+    .scene-type {
+      background:
+        linear-gradient(to right, rgba(37, 99, 235, 0.12) 1px, transparent 1px) 0 0 / 28px 28px,
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.12) 1px, transparent 1px) 0 0 / 28px 28px,
+        radial-gradient(circle at 20% 25%, #fff7e6 0%, #f8fafc 55%, #eef2ff 100%);
+      color: #0f172a;
+      padding: 28px 20px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+      align-content: center;
+    }
+    @media (min-width: 720px) {
+      .scene-type {
+        grid-template-columns: 1fr 1fr;
+        padding: 46px 54px;
+      }
+    }
+    .scene-type h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(24px, 4vw, 52px);
+      line-height: 1.06;
+      margin: 0 0 10px;
+      color: #091326;
+    }
+    .scene-type p {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #334155;
+      margin: 0;
+    }
+    .scene-type .mono-sample {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      padding: 14px;
+      border-radius: 14px;
+      background: rgba(15, 23, 42, 0.06);
+      border: 1px solid rgba(15, 23, 42, 0.12);
+      color: #1e293b;
+    }
+
+    .scene-orbs {
+      background: #0e1320;
+    }
+    .scene-orbs::before {
+      content: "";
+      position: absolute;
+      inset: -10%;
+      background:
+        radial-gradient(circle at 22% 28%, #ff4d6d 0%, transparent 40%),
+        radial-gradient(circle at 75% 24%, #4361ee 0%, transparent 42%),
+        radial-gradient(circle at 52% 62%, #2ec4b6 0%, transparent 44%),
+        radial-gradient(circle at 28% 78%, #ffbe0b 0%, transparent 38%),
+        radial-gradient(circle at 80% 78%, #9b5de5 0%, transparent 38%);
+    }
+    .scene-orbs .orb-stripes {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        -45deg,
+        rgba(255, 255, 255, 0.14) 0px,
+        rgba(255, 255, 255, 0.14) 10px,
+        transparent 10px,
+        transparent 34px
+      );
+    }
+    .scene-orbs .orb-label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(54px, 14vw, 140px);
+      font-weight: 900;
+      letter-spacing: -0.05em;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .scene-dark {
+      background:
+        linear-gradient(to right, rgba(56, 189, 248, 0.16) 1px, transparent 1px) 0 0 / 34px 34px,
+        linear-gradient(to bottom, rgba(168, 85, 247, 0.16) 1px, transparent 1px) 0 0 / 34px 34px,
+        radial-gradient(circle at 60% 45%, #16223f 0%, #070912 75%);
+    }
+    .scene-dark .neon-rings {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+    }
+    .neon-circle {
+      width: min(52vw, 240px);
+      height: min(52vw, 240px);
+      border-radius: 50%;
+      border: 12px solid #38bdf8;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.6);
+    }
+    .neon-circle.alt {
+      border-color: #f43f5e;
+      box-shadow: 0 0 36px rgba(244, 63, 94, 0.55);
+    }
+    .neon-diagonal {
+      position: absolute;
+      width: 150%;
+      height: 22px;
+      background: linear-gradient(90deg, #22d3ee, #a855f7, #f59e0b, #ec4899);
+      transform: rotate(-32deg);
+    }
+
+    /* ================= INTERACTIVE PLAYGROUND ================= */
+    .stage-playground {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      width: 100%;
+      min-height: 390px;
+    }
+    @media (min-width: 768px) {
+      .stage-playground {
+        min-height: 490px;
+      }
+    }
+
+    .draggable-blorp {
+      touch-action: none;
+      cursor: grab;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .draggable-blorp:active {
+      cursor: grabbing;
+    }
+
+    #demo-card {
+      position: absolute;
+      width: min(88vw, 430px);
+      height: 280px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #0b1220;
+      z-index: 12;
+    }
+    @media (min-width: 768px) {
+      #demo-card {
+        height: 380px;
+        padding: 24px 26px 20px;
+      }
+    }
+
+    .card-caption {
+      font-size: clamp(13.5px, 3.6vw, 16px);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: #0c121e;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+    }
+
+    .card-footer-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .telemetry-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .telemetry-chip {
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #111827;
+      background: rgba(255, 255, 255, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+    }
+
+    #demo-pill {
+      position: absolute;
+      width: min(76vw, 390px);
+      height: 118px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+    @media (min-width: 768px) {
+      #demo-pill {
+        height: 164px;
+      }
+    }
+
+    .hero-wordmark {
+      font-size: clamp(46px, 11vw, 72px);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      color: #ffffff;
+      text-shadow:
+        0 4px 16px rgba(15, 23, 42, 0.25),
+        0 1px 2px rgba(15, 23, 42, 0.3);
+      pointer-events: none;
+    }
+
+    /* ================= BOTTOM <blorp-ui> SHOWCASE DOCK (IN-FLOW, NEVER CLIPS) ================= */
+    .component-dock {
+      position: relative;
+      z-index: 25;
+      padding: 10px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    @media (min-width: 768px) {
+      .component-dock {
+        padding: 12px 20px 18px;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+
+    .dock-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    blorp-ui.sample-chip {
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0b1220;
+      cursor: pointer;
+    }
+
+    .api-test-btn {
+      appearance: none;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      background: rgba(255, 255, 255, 0.9);
+      color: #0f172a;
+      padding: 9px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+
+    .stage-hint {
+      align-self: flex-start;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(13, 17, 26, 0.82);
+      color: #e2e8f0;
+      font-size: 11.5px;
+      font-weight: 500;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .stage-wrap.dark-scene #demo-card,
+    .stage-wrap.dark-scene .card-caption,
+    .stage-wrap.dark-scene blorp-ui.sample-chip {
+      color: #f8fafc;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+    }
+    .stage-wrap.dark-scene .telemetry-chip {
+      background: rgba(15, 23, 42, 0.65);
+      color: #e2e8f0;
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    /* ================= MOBILE-FRIENDLY STUDIO PANEL ================= */
+    .studio-panel {
+      background: var(--panel-bg);
+      border-left: 1px solid var(--panel-border);
+      padding: 16px 16px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 100vh;
+      overflow-y: auto;
+    }
+
+    .studio-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .studio-header h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .studio-sub {
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .control-section {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .seg-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: #cbd5e1;
+      min-height: 38px;
+      padding: 6px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--accent);
+      color: #061124;
+      border-color: transparent;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .preset-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: #e2e8f0;
+      min-height: 38px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+    }
+    .slider-name {
+      color: #dbe6fb;
+      font-weight: 500;
+    }
+    .slider-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #7cc0ff;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 28px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      touch-action: pan-y;
+      margin: 0;
+    }
+
+    .inline-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12.5px;
+      color: #dbe6fb;
+    }
+
+    select.studio-select {
+      background: #0f172a;
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+    }
+
+    .color-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    input[type="color"] {
+      width: 34px;
+      height: 30px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      padding: 0;
+    }
+
+    .code-box {
+      background: #070a10;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 10px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #a5f3fc;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 180px;
+      overflow-y: auto;
+      margin: 0;
+    }
+
+    .copy-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .defaults-badge {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.25);
+      border-radius: 10px;
+      padding: 9px 10px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="file-warning" id="file-warning">
+    <strong>Opened via file://</strong> — Browsers block external ES module imports (<code>./index.js</code>) over <code>file://</code>.
+    Open this page via your <strong>GitHub Pages URL</strong> or run <code>npx serve .</code> to load <code>index.js</code>.
+  </div>
+
+  <div class="app-shell">
+    <!-- ==================== INTERACTIVE STAGE ==================== -->
+    <main class="stage-wrap" id="stage-wrap">
+      <header class="stage-topbar">
+        <div class="brand-row">
+          <span class="brand-badge">Blorp Live Test</span>
+          <span class="engine-pill">
+            <span class="engine-dot" id="engine-dot"></span>
+            <span id="engine-label">Loading ./index.js…</span>
+          </span>
+        </div>
+
+        <div class="scene-tabs" role="tablist" aria-label="Background Scene">
+          <button class="scene-tab active" data-scene="bauhaus">Bauhaus</button>
+          <button class="scene-tab" data-scene="type">Typography</button>
+          <button class="scene-tab" data-scene="orbs">Orbs</button>
+          <button class="scene-tab" data-scene="dark">Dark Cyber</button>
+        </div>
+      </header>
+
+      <div class="stage-viewport">
+        <!-- SCENE 1: Reference Bauhaus Geometric Vector Scene -->
+        <div class="scene-layer" id="scene-bauhaus">
+          <svg viewBox="0 0 1440 810" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bgWash" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="65%" stop-color="#f7f9fc" />
+                <stop offset="100%" stop-color="#eef2f8" />
+              </linearGradient>
+              <linearGradient id="coralGrad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#6c5ce7" />
+                <stop offset="50%" stop-color="#ff5e6c" />
+                <stop offset="100%" stop-color="#ff9966" />
+              </linearGradient>
+              <linearGradient id="amberGrad" x1="0" y1="1" x2="1" y2="0">
+                <stop offset="0%" stop-color="#ffb703" />
+                <stop offset="100%" stop-color="#fb8500" />
+              </linearGradient>
+            </defs>
+
+            <rect width="1440" height="810" fill="url(#bgWash)" />
+            <g transform="translate(720 405) rotate(-45) translate(-720 -405)">
+              <rect x="-250" y="340" width="900" height="105" rx="52" fill="#4f6ee8" />
+              <rect x="-150" y="445" width="980" height="72" fill="#f78154" />
+              <rect x="-200" y="517" width="1100" height="62" fill="#ffb830" />
+
+              <rect x="60" y="210" width="1600" height="4" fill="#4361ee" />
+              <rect x="120" y="245" width="1600" height="3" fill="#ff6b6b" />
+              <rect x="180" y="605" width="1500" height="6" fill="#2ec4b6" />
+              <rect x="160" y="625" width="1500" height="10" fill="#ffb703" />
+              <rect x="200" y="646" width="1500" height="5" fill="#4361ee" />
+
+              <rect x="260" y="280" width="1280" height="112" rx="56" fill="#4d79e8" />
+              <rect x="440" y="210" width="220" height="190" fill="#35c2b6" />
+              <rect x="330" y="392" width="1180" height="96" fill="url(#coralGrad)" />
+              <rect x="410" y="488" width="1120" height="68" fill="url(#amberGrad)" />
+              <rect x="680" y="130" width="150" height="220" fill="#7048c9" />
+              <rect x="920" y="110" width="165" height="380" rx="82" fill="#f67e4b" />
+              <rect x="1085" y="180" width="140" height="360" fill="#ffbe33" />
+
+              <rect x="220" y="675" width="840" height="72" fill="#39c2b6" />
+              <rect x="520" y="747" width="800" height="110" fill="#5271e8" />
+              <rect x="120" y="320" width="64" height="540" fill="#6f4cc9" opacity="0.92" />
+              <rect x="280" y="420" width="28" height="440" fill="#39c2b6" opacity="0.88" />
+              <rect x="338" y="450" width="8" height="420" fill="#5271e8" />
+              <rect x="362" y="450" width="8" height="420" fill="#ff6b6b" />
+            </g>
+
+            <rect x="150" y="365" width="36" height="36" fill="#ffbe30" />
+            <circle cx="264" cy="442" r="10" fill="#5271e8" />
+            <circle cx="660" cy="760" r="46" fill="#4f6ee8" />
+            <circle cx="1260" cy="240" r="24" fill="#4f6ee8" />
+            <circle cx="1260" cy="540" r="24" fill="#3bc4b8" />
+            <circle cx="1340" cy="495" r="42" fill="#7048c9" />
+          </svg>
+        </div>
+
+        <!-- SCENE 2: Typography & Grid -->
+        <div class="scene-layer scene-type" id="scene-type" hidden>
+          <div>
+            <h2>Optical glass bends light &amp; letterforms.</h2>
+            <p>
+              Drag the <strong>Blorp</strong> pill across this high-contrast editorial grid on mobile or desktop.
+            </p>
+          </div>
+          <div class="mono-sample">
+            <div>import { createBlorp } from './index.js';</div>
+            <div>const lens = createBlorp('button', {</div>
+            <div>&nbsp;&nbsp;refraction: 0.6,</div>
+            <div>&nbsp;&nbsp;chromaticDispersion: 2.0,</div>
+            <div>&nbsp;&nbsp;domeCurve: 0.7,</div>
+            <div>&nbsp;&nbsp;blur: 2</div>
+            <div>});</div>
+          </div>
+        </div>
+
+        <!-- SCENE 3: Chromatic Orbs -->
+        <div class="scene-layer scene-orbs" id="scene-orbs" hidden>
+          <div class="orb-stripes"></div>
+          <div class="orb-label">OPTICS</div>
+        </div>
+
+        <!-- SCENE 4: Dark Cyber Matrix -->
+        <div class="scene-layer scene-dark" id="scene-dark" hidden>
+          <div class="neon-rings">
+            <div class="neon-circle"></div>
+            <div class="neon-circle alt"></div>
+          </div>
+          <div class="neon-diagonal" style="top: 32%; left: -10%;"></div>
+          <div class="neon-diagonal" style="top: 66%; left: -15%; height: 14px; opacity: 0.75;"></div>
+        </div>
+
+        <!-- DRAGGABLE PLAYGROUND -->
+        <div class="stage-playground" id="stage-playground">
+          <div id="demo-card" class="draggable-blorp">
+            <div class="card-caption">BLORP UI &bull; Refractive Glass Element</div>
+            <div class="card-footer-block">
+              <div class="card-caption">BLORP UI &bull; Refractive Glass Element</div>
+              <div class="telemetry-row">
+                <span class="telemetry-chip" id="tel-blur">Blur: 14px</span>
+                <span class="telemetry-chip" id="tel-refraction">Refraction: 0.6</span>
+                <span class="telemetry-chip" id="tel-dispersion">Dispersion: 2.0</span>
+                <span class="telemetry-chip" id="tel-caustics">Fluid Caustics: On</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="demo-pill" class="draggable-blorp">
+            <span class="hero-wordmark">Blorp</span>
+          </div>
+        </div>
+
+        <!-- IN-FLOW <blorp-ui> SHOWCASE DOCK (NEVER COVERS CARD ON MOBILE) -->
+        <div class="component-dock">
+          <div class="dock-pills">
+            <blorp-ui
+              id="chip-liquid"
+              class="sample-chip"
+              refraction-pattern="liquid"
+              curvature="999">
+              Liquid Pattern
+            </blorp-ui>
+
+            <blorp-ui
+              id="chip-ripple"
+              class="sample-chip"
+              refraction-pattern="ripple"
+              curvature="999">
+              Ripple Optics
+            </blorp-ui>
+
+            <blorp-ui
+              id="chip-default"
+              class="sample-chip"
+              curvature="999">
+              Default &lt;blorp-ui&gt;
+            </blorp-ui>
+
+            <button class="api-test-btn" id="btn-test-toggle">Test destroyBlorp()</button>
+            <button class="api-test-btn" id="btn-create-blorp">+ Spawn Orb</button>
+            <button class="api-test-btn" id="btn-reset-pos">Reset Layout</button>
+          </div>
+
+          <div class="stage-hint">Touch &amp; drag Blorp pill or card across lines</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== STUDIO TUNER SIDEBAR ==================== -->
+    <aside class="studio-panel" aria-label="Blorp Optical Studio">
+      <div class="studio-header">
+        <div>
+          <h1>Blorp Optical Studio</h1>
+          <p class="studio-sub">Testing live <code>./index.js</code> defaults &amp; real-time updates</p>
+        </div>
+      </div>
+
+      <div class="defaults-badge" id="defaults-badge">
+        Checking BlorpDefaults from ./index.js…
+      </div>
+
+      <div class="control-section">
+        <span class="section-label">Target Element</span>
+        <div class="segmented" id="target-selector">
+          <button class="seg-btn active" data-target="pill">Hero Pill</button>
+          <button class="seg-btn" data-target="card">Glass Card</button>
+          <button class="seg-btn" data-target="chip">Liquid Chip</button>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <span class="section-label">Presets</span>
+        <div class="preset-grid">
+          <button class="preset-btn" data-preset="libraryDefault">Library Defaults</button>
+          <button class="preset-btn" data-preset="frostedCard">Frosted Card</button>
+          <button class="preset-btn" data-preset="moltenLiquid">Molten Liquid</button>
+          <button class="preset-btn" data-preset="waterRipple">Water Ripple</button>
+        </div>
+      </div>
+
+      <div class="control-section">
+        <span class="section-label">Optical Refraction &amp; Dispersion</span>
+
+        <div class="inline-row">
+          <span>refractionPattern</span>
+          <select class="studio-select" id="ctrl-pattern">
+            <option value="lensing">lensing</option>
+            <option value="liquid">liquid</option>
+            <option value="ripple">ripple</option>
+          </select>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">refraction</span>
+            <span class="slider-val" id="val-refraction">0.60</span>
+          </div>
+          <input type="range" id="ctrl-refraction" min="0" max="2" step="0.05" value="0.6" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">chromaticDispersion</span>
+            <span class="slider-val" id="val-dispersion">2.00</span>
+          </div>
+          <input type="range" id="ctrl-dispersion" min="0" max="2" step="0.05" value="2.0" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">domeCurve</span>
+            <span class="slider-val" id="val-dome">0.70</span>
+          </div>
+          <input type="range" id="ctrl-dome" min="0" max="2" step="0.05" value="0.7" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">blur (px)</span>
+            <span class="slider-val" id="val-blur">2px</span>
+          </div>
+          <input type="range" id="ctrl-blur" min="0" max="32" step="0.5" value="2" />
+        </div>
+      </div>
+
+      <div class="control-section">
+        <span class="section-label">Bezel, Caustics &amp; Fresnel</span>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">bezelWidth (px)</span>
+            <span class="slider-val" id="val-bezel">8px</span>
+          </div>
+          <input type="range" id="ctrl-bezel" min="0" max="24" step="0.5" value="8" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">specularIntensity</span>
+            <span class="slider-val" id="val-specular">0.90</span>
+          </div>
+          <input type="range" id="ctrl-specular" min="0" max="1" step="0.02" value="0.9" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">causticStrength</span>
+            <span class="slider-val" id="val-caustic">0.85</span>
+          </div>
+          <input type="range" id="ctrl-caustic" min="0" max="1" step="0.02" value="0.85" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">fresnel</span>
+            <span class="slider-val" id="val-fresnel">0.78</span>
+          </div>
+          <input type="range" id="ctrl-fresnel" min="0" max="1" step="0.02" value="0.78" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">curvature / borderRadius</span>
+            <span class="slider-val" id="val-curvature">999px</span>
+          </div>
+          <input type="range" id="ctrl-curvature" min="0" max="160" step="1" value="160" />
+        </div>
+      </div>
+
+      <div class="control-section">
+        <span class="section-label">Tint &amp; Lighting</span>
+
+        <div class="inline-row">
+          <span>tint (color + alpha)</span>
+          <div class="color-controls">
+            <input type="color" id="ctrl-tint-color" value="#ffffff" />
+            <input type="range" id="ctrl-tint-alpha" min="0" max="0.6" step="0.01" value="0.12" style="width: 110px;" />
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">saturation</span>
+            <span class="slider-val" id="val-saturation">1.30</span>
+          </div>
+          <input type="range" id="ctrl-saturation" min="0.5" max="2.4" step="0.02" value="1.3" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-name">lightAngle (deg)</span>
+            <span class="slider-val" id="val-angle">315°</span>
+          </div>
+          <input type="range" id="ctrl-angle" min="0" max="360" step="1" value="315" />
+        </div>
+
+        <label class="inline-row" style="cursor:pointer;">
+          <span>interactive (hover / pointer fresnel)</span>
+          <input type="checkbox" id="ctrl-interactive" checked />
+        </label>
+      </div>
+
+      <div class="control-section">
+        <div class="inline-row">
+          <span class="section-label">Live Config Output</span>
+          <button class="copy-btn" id="btn-copy-code">Copy Options</button>
+        </div>
+        <pre class="code-box" id="code-preview"></pre>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    if (window.location.protocol === 'file:') {
+      document.getElementById('file-warning').style.display = 'block';
+    }
+  </script>
+
+  <!-- ==================== LIVE MODULE IMPORT FROM ./index.js ==================== -->
+  <script type="module">
+    import {
+      createBlorp,
+      applyBlorp,
+      BlorpDefaults,
+      supportsLiquidRefraction
+    } from './index.js';
+
+    const statusDot = document.getElementById('engine-dot');
+    const statusLabel = document.getElementById('engine-label');
+    const supportsSvg = supportsLiquidRefraction();
+
+    if (supportsSvg) {
+      statusLabel.textContent = 'Loaded ./index.js • SVG Refraction Active';
+    } else {
+      statusDot.classList.add('fallback');
+      statusLabel.textContent = 'Loaded ./index.js • Frosted Caustic Fallback';
+    }
+
+    document.getElementById('defaults-badge').textContent =
+      `Verified BlorpDefaults -> refraction: ${BlorpDefaults.refraction}, chromaticDispersion: ${BlorpDefaults.chromaticDispersion}, domeCurve: ${BlorpDefaults.domeCurve}, blur: ${BlorpDefaults.blur}px, pattern: "${BlorpDefaults.refractionPattern}"`;
+
+    // Initialize stage elements using the live library defaults
+    const CONFIGS = {
+      pill: {
+        ...BlorpDefaults,
+        curvature: 999
+      },
+      card: {
+        ...BlorpDefaults,
+        blur: 14,
+        domeCurve: 0.2,
+        bezelWidth: 5,
+        curvature: 24,
+        tint: 'rgba(255, 255, 255, 0.18)'
+      },
+      chip: {
+        ...BlorpDefaults,
+        refractionPattern: 'liquid',
+        curvature: 999
+      }
+    };
+
+    const PRESETS = {
+      libraryDefault: { ...BlorpDefaults, curvature: 999 },
+      frostedCard: {
+        ...BlorpDefaults,
+        blur: 14,
+        domeCurve: 0.2,
+        bezelWidth: 5,
+        curvature: 24,
+        tint: 'rgba(255, 255, 255, 0.18)'
+      },
+      moltenLiquid: {
+        ...BlorpDefaults,
+        refraction: 1.15,
+        refractionPattern: 'liquid',
+        chromaticDispersion: 1.4,
+        domeCurve: 0.85,
+        curvature: 999
+      },
+      waterRipple: {
+        ...BlorpDefaults,
+        refraction: 1.05,
+        refractionPattern: 'ripple',
+        chromaticDispersion: 1.2,
+        domeCurve: 0.55,
+        curvature: 999
+      }
+    };
+
+    const playgroundEl = document.getElementById('stage-playground');
+    const cardEl = document.getElementById('demo-card');
+    const pillEl = document.getElementById('demo-pill');
+    const chipEl = document.getElementById('chip-liquid');
+
+    applyBlorp(cardEl, CONFIGS.card);
+    applyBlorp(pillEl, CONFIGS.pill);
+    chipEl.updateBlorp(CONFIGS.chip);
+
+    // Responsive initial layout positioning (keeps pill & card well centered on mobile & desktop)
+    function centerStageElements() {
+      const box = playgroundEl.getBoundingClientRect();
+      const cardRect = cardEl.getBoundingClientRect();
+      const pillRect = pillEl.getBoundingClientRect();
+      const isNarrow = window.innerWidth < 768;
+
+      if (isNarrow) {
+        const cardLeft = Math.max(12, (box.width - cardRect.width) / 2);
+        const cardTop = Math.max(76, (box.height - cardRect.height) / 2 + 20);
+        cardEl.style.left = `${Math.round(cardLeft)}px`;
+        cardEl.style.top = `${Math.round(cardTop)}px`;
+
+        const pillLeft = Math.max(12, (box.width - pillRect.width) / 2);
+        const pillTop = Math.max(14, cardTop - pillRect.height * 0.48);
+        pillEl.style.left = `${Math.round(pillLeft)}px`;
+        pillEl.style.top = `${Math.round(pillTop)}px`;
+      } else {
+        const cardLeft = Math.max(16, box.width * 0.5 - 50);
+        const cardTop = Math.max(20, (box.height - cardRect.height) / 2);
+        cardEl.style.left = `${Math.round(cardLeft)}px`;
+        cardEl.style.top = `${Math.round(cardTop)}px`;
+
+        const pillLeft = Math.max(16, box.width * 0.5 - 270);
+        const pillTop = Math.max(20, (box.height - pillRect.height) / 2);
+        pillEl.style.left = `${Math.round(pillLeft)}px`;
+        pillEl.style.top = `${Math.round(pillTop)}px`;
+      }
+    }
+
+    centerStageElements();
+    document.getElementById('btn-reset-pos').addEventListener('click', centerStageElements);
+
+    // Touch + Mouse dragging
+    function makeDraggable(el) {
+      let dragging = false;
+      let startX = 0;
+      let startY = 0;
+      let origLeft = 0;
+      let origTop = 0;
+
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        dragging = true;
+        el.setPointerCapture(e.pointerId);
+        const parentRect = playgroundEl.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        origLeft = rect.left - parentRect.left;
+        origTop = rect.top - parentRect.top;
+        el.style.left = `${origLeft}px`;
+        el.style.top = `${origTop}px`;
+        startX = e.clientX;
+        startY = e.clientY;
+        if (el === pillEl) {
+          pillEl.style.zIndex = '22';
+          cardEl.style.zIndex = '12';
+        }
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        el.style.left = `${origLeft + (e.clientX - startX)}px`;
+        el.style.top = `${origTop + (e.clientY - startY)}px`;
+      });
+
+      const stop = () => { dragging = false; };
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointercancel', stop);
+    }
+
+    makeDraggable(pillEl);
+    makeDraggable(cardEl);
+
+    // Scene switcher
+    const stageWrap = document.getElementById('stage-wrap');
+    const sceneLayers = {
+      bauhaus: document.getElementById('scene-bauhaus'),
+      type: document.getElementById('scene-type'),
+      orbs: document.getElementById('scene-orbs'),
+      dark: document.getElementById('scene-dark')
+    };
+
+    document.querySelectorAll('.scene-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.scene-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const scene = btn.dataset.scene;
+        Object.entries(sceneLayers).forEach(([k, layer]) => {
+          layer.hidden = k !== scene;
+        });
+        stageWrap.classList.toggle('dark-scene', scene === 'dark' || scene === 'orbs');
+      });
+    });
+
+    // Controls binding
+    let activeTargetKey = 'pill';
+    const TARGET_ELS = { pill: pillEl, card: cardEl, chip: chipEl };
+
+    const ctrls = {
+      pattern: document.getElementById('ctrl-pattern'),
+      refraction: document.getElementById('ctrl-refraction'),
+      dispersion: document.getElementById('ctrl-dispersion'),
+      dome: document.getElementById('ctrl-dome'),
+      blur: document.getElementById('ctrl-blur'),
+      bezel: document.getElementById('ctrl-bezel'),
+      specular: document.getElementById('ctrl-specular'),
+      caustic: document.getElementById('ctrl-caustic'),
+      fresnel: document.getElementById('ctrl-fresnel'),
+      curvature: document.getElementById('ctrl-curvature'),
+      tintColor: document.getElementById('ctrl-tint-color'),
+      tintAlpha: document.getElementById('ctrl-tint-alpha'),
+      saturation: document.getElementById('ctrl-saturation'),
+      angle: document.getElementById('ctrl-angle'),
+      interactive: document.getElementById('ctrl-interactive')
+    };
+
+    const vals = {
+      refraction: document.getElementById('val-refraction'),
+      dispersion: document.getElementById('val-dispersion'),
+      dome: document.getElementById('val-dome'),
+      blur: document.getElementById('val-blur'),
+      bezel: document.getElementById('val-bezel'),
+      specular: document.getElementById('val-specular'),
+      caustic: document.getElementById('val-caustic'),
+      fresnel: document.getElementById('val-fresnel'),
+      curvature: document.getElementById('val-curvature'),
+      saturation: document.getElementById('val-saturation'),
+      angle: document.getElementById('val-angle')
+    };
+
+    function parseRgba(rgbaStr) {
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i.exec(rgbaStr || '');
+      if (!m) return { hex: '#ffffff', alpha: 0.12 };
+      const toHex = (n) => Number(n).toString(16).padStart(2, '0');
+      return {
+        hex: `#${toHex(m[1])}${toHex(m[2])}${toHex(m[3])}`,
+        alpha: m[4] !== undefined ? Number(m[4]) : 1
+      };
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = hex.replace('#', '');
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${Number(alpha).toFixed(2)})`;
+    }
+
+    function updateTelemetry() {
+      const c = CONFIGS.card;
+      document.getElementById('tel-blur').textContent = `Blur: ${c.blur}px`;
+      document.getElementById('tel-refraction').textContent = `Refraction: ${c.refraction}`;
+      document.getElementById('tel-dispersion').textContent = `Dispersion: ${c.chromaticDispersion}`;
+      document.getElementById('tel-caustics').textContent = `Fluid Caustics: ${c.causticStrength > 0.1 ? 'On' : 'Off'}`;
+    }
+
+    function renderReadouts() {
+      const cfg = CONFIGS[activeTargetKey];
+      vals.refraction.textContent = Number(cfg.refraction).toFixed(2);
+      vals.dispersion.textContent = Number(cfg.chromaticDispersion).toFixed(2);
+      vals.dome.textContent = Number(cfg.domeCurve).toFixed(2);
+      vals.blur.textContent = `${cfg.blur}px`;
+      vals.bezel.textContent = `${cfg.bezelWidth}px`;
+      vals.specular.textContent = Number(cfg.specularIntensity).toFixed(2);
+      vals.caustic.textContent = Number(cfg.causticStrength).toFixed(2);
+      vals.fresnel.textContent = Number(cfg.fresnel).toFixed(2);
+      vals.curvature.textContent = cfg.curvature >= 160 ? '999px (pill)' : `${cfg.curvature}px`;
+      vals.saturation.textContent = Number(cfg.saturation).toFixed(2);
+      vals.angle.textContent = `${cfg.lightAngle}°`;
+      document.getElementById('code-preview').textContent =
+        `applyBlorp(element, ${JSON.stringify(cfg, null, 2)});`;
+    }
+
+    function syncSidebarFromConfig() {
+      const cfg = CONFIGS[activeTargetKey];
+      ctrls.pattern.value = cfg.refractionPattern;
+      ctrls.refraction.value = cfg.refraction;
+      ctrls.dispersion.value = cfg.chromaticDispersion;
+      ctrls.dome.value = cfg.domeCurve;
+      ctrls.blur.value = cfg.blur;
+      ctrls.bezel.value = cfg.bezelWidth;
+      ctrls.specular.value = cfg.specularIntensity;
+      ctrls.caustic.value = cfg.causticStrength;
+      ctrls.fresnel.value = cfg.fresnel;
+      ctrls.curvature.value = Math.min(160, cfg.curvature);
+      const parsedTint = parseRgba(cfg.tint);
+      ctrls.tintColor.value = parsedTint.hex;
+      ctrls.tintAlpha.value = parsedTint.alpha;
+      ctrls.saturation.value = cfg.saturation;
+      ctrls.angle.value = cfg.lightAngle;
+      ctrls.interactive.checked = cfg.interactive;
+      renderReadouts();
+    }
+
+    function applySidebarChange() {
+      const cfg = CONFIGS[activeTargetKey];
+      cfg.refractionPattern = ctrls.pattern.value;
+      cfg.refraction = Number(ctrls.refraction.value);
+      cfg.chromaticDispersion = Number(ctrls.dispersion.value);
+      cfg.domeCurve = Number(ctrls.dome.value);
+      cfg.blur = Number(ctrls.blur.value);
+      cfg.bezelWidth = Number(ctrls.bezel.value);
+      cfg.specularIntensity = Number(ctrls.specular.value);
+      cfg.causticStrength = Number(ctrls.caustic.value);
+      cfg.fresnel = Number(ctrls.fresnel.value);
+      const rawCurv = Number(ctrls.curvature.value);
+      cfg.curvature = rawCurv >= 160 ? 999 : rawCurv;
+      cfg.tint = hexToRgba(ctrls.tintColor.value, ctrls.tintAlpha.value);
+      cfg.saturation = Number(ctrls.saturation.value);
+      cfg.lightAngle = Number(ctrls.angle.value);
+      cfg.interactive = ctrls.interactive.checked;
+
+      TARGET_ELS[activeTargetKey].updateBlorp?.(cfg);
+      updateTelemetry();
+      renderReadouts();
+    }
+
+    Object.values(ctrls).forEach((el) => {
+      el.addEventListener('input', applySidebarChange);
+      el.addEventListener('change', applySidebarChange);
+    });
+
+    document.querySelectorAll('#target-selector .seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#target-selector .seg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeTargetKey = btn.dataset.target;
+        syncSidebarFromConfig();
+      });
+    });
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = PRESETS[btn.dataset.preset];
+        if (!preset) return;
+        CONFIGS[activeTargetKey] = { ...CONFIGS[activeTargetKey], ...preset };
+        TARGET_ELS[activeTargetKey].updateBlorp?.(CONFIGS[activeTargetKey]);
+        updateTelemetry();
+        syncSidebarFromConfig();
+      });
+    });
+
+    document.getElementById('btn-copy-code').addEventListener('click', async (e) => {
+      try {
+        await navigator.clipboard.writeText(document.getElementById('code-preview').textContent);
+        e.target.textContent = 'Copied!';
+        setTimeout(() => { e.target.textContent = 'Copy Options'; }, 1200);
+      } catch {
+        e.target.textContent = 'Select text';
+      }
+    });
+
+    let pillDestroyed = false;
+    const toggleBtn = document.getElementById('btn-test-toggle');
+    toggleBtn.addEventListener('click', () => {
+      if (!pillDestroyed) {
+        pillEl.destroyBlorp?.();
+        pillDestroyed = true;
+        toggleBtn.textContent = 'Re-apply Blorp';
+      } else {
+        applyBlorp(pillEl, CONFIGS.pill);
+        pillDestroyed = false;
+        toggleBtn.textContent = 'Test destroyBlorp()';
+      }
+    });
+
+    let spawnCount = 0;
+    document.getElementById('btn-create-blorp').addEventListener('click', () => {
+      spawnCount += 1;
+      const orb = createBlorp('div', { curvature: 999 });
+      orb.className = 'draggable-blorp';
+      orb.style.cssText = `
+        position: absolute;
+        left: ${28 + (spawnCount % 4) * 36}px;
+        top: ${34 + (spawnCount % 3) * 36}px;
+        width: 108px;
+        height: 108px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        font-size: 13px;
+        color: #ffffff;
+        text-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
+        z-index: ${24 + spawnCount};
+      `;
+      orb.textContent = `Orb #${spawnCount}`;
+      playgroundEl.appendChild(orb);
+      makeDraggable(orb);
+    });
+
+    updateTelemetry();
+    syncSidebarFromConfig();
+  </script>
+</body>
+</html>
