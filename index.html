@@ -3,15 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Blorp UI — Mobile &amp; Desktop Live Library Test</title>
+  <title>Blorp UI — Liquid Glass Studio</title>
   <style>
     :root {
-      --bg-ui: #0b0f18;
-      --panel-bg: #101624;
-      --panel-border: rgba(255, 255, 255, 0.1);
-      --text-main: #f3f6fc;
-      --text-muted: #94a3b8;
-      --accent: #569dff;
+      --bg: #070a11;
+      --surface: #0d121f;
+      --surface-2: rgba(255, 255, 255, 0.045);
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #60a5fa;
+      --accent-2: #34d399;
+      --radius: 14px;
     }
 
     * {
@@ -22,123 +25,137 @@
     html, body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
+      height: 100%;
       font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg-ui);
-      color: var(--text-main);
-      overflow-x: hidden;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
     }
 
     .file-warning {
       display: none;
-      padding: 14px 16px;
-      background: #7f1d1d;
+      position: fixed;
+      inset: 0 0 auto 0;
+      z-index: 999;
+      padding: 12px 16px;
+      background: #991b1b;
       color: #fee2e2;
-      font-size: 13px;
-      line-height: 1.5;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 12.5px;
+      line-height: 1.45;
+      text-align: center;
     }
 
+    /* ================= SHELL LAYOUT ================= */
     .app-shell {
-      display: grid;
-      grid-template-columns: 1fr 370px;
-      min-height: 100vh;
-      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
     }
 
-    @media (max-width: 1023px) {
+    @media (min-width: 960px) {
       .app-shell {
-        grid-template-columns: 1fr;
-      }
-      .studio-panel {
-        border-left: none !important;
-        border-top: 1px solid var(--panel-border);
-        max-height: none !important;
-        overflow-y: visible !important;
+        display: grid;
+        grid-template-columns: 1fr 410px;
       }
     }
 
-    /* ================= STAGE & TOPBAR ================= */
+    /* ================= STAGE (TOP ON MOBILE, LEFT ON DESKTOP) ================= */
     .stage-wrap {
       position: relative;
       display: flex;
       flex-direction: column;
-      background: #ffffff;
+      height: 49dvh;
+      min-height: 310px;
+      flex-shrink: 0;
+      background: #f8fafc;
       overflow: hidden;
+      transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    .app-shell.stage-expanded .stage-wrap {
+      height: 82dvh;
+    }
+
+    @media (min-width: 960px) {
+      .stage-wrap,
+      .app-shell.stage-expanded .stage-wrap {
+        height: 100dvh;
+      }
+    }
+
+    /* Glass Header Bar */
     .stage-topbar {
       position: relative;
       z-index: 30;
       display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px 14px;
-      background: rgba(12, 16, 26, 0.9);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    }
-
-    @media (min-width: 768px) {
-      .stage-topbar {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-        padding: 12px 18px;
-      }
-    }
-
-    .brand-row {
-      display: flex;
-      flex-wrap: wrap;
       align-items: center;
+      justify-content: space-between;
       gap: 8px;
+      padding: 8px 12px;
+      background: rgba(9, 13, 22, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .brand-badge {
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .brand-logo {
       padding: 4px 10px;
       border-radius: 999px;
       font-size: 11px;
       font-weight: 800;
       letter-spacing: 0.06em;
       text-transform: uppercase;
-      background: linear-gradient(135deg, #4b8dff, #35d4b6);
-      color: #06101c;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #04101a;
     }
 
-    .engine-pill {
+    .status-chip {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
+      gap: 5px;
+      padding: 4px 9px;
       border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 500;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      color: #dbe6fb;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
     }
 
-    .engine-dot {
-      width: 8px;
-      height: 8px;
+    .status-dot {
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      flex-shrink: 0;
-      background: #33e09b;
-      box-shadow: 0 0 8px #33e09b;
+      background: #34d399;
+      box-shadow: 0 0 8px #34d399;
     }
-    .engine-dot.fallback {
-      background: #f5b642;
-      box-shadow: 0 0 8px #f5b642;
+    .status-dot.fallback {
+      background: #fbbf24;
+      box-shadow: 0 0 8px #fbbf24;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
     }
 
     .scene-tabs {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       overflow-x: auto;
       scrollbar-width: none;
-      padding-bottom: 2px;
+      max-width: 52vw;
     }
     .scene-tabs::-webkit-scrollbar {
       display: none;
@@ -147,22 +164,44 @@
     .scene-tab {
       flex-shrink: 0;
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.16);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       background: rgba(255, 255, 255, 0.06);
-      color: #dbe6fb;
-      padding: 7px 12px;
+      color: #cbd5e1;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.16s ease;
     }
     .scene-tab.active {
       background: #ffffff;
-      color: #0f172a;
+      color: #090d16;
       border-color: #ffffff;
     }
 
-    /* ================= BACKDROP SCENES ================= */
+    .expand-btn {
+      flex-shrink: 0;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.09);
+      color: #f8fafc;
+      width: 30px;
+      height: 30px;
+      border-radius: 999px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    @media (min-width: 960px) {
+      .expand-btn {
+        display: none;
+      }
+    }
+
+    /* ================= STAGE VIEWPORT & SCENES ================= */
     .stage-viewport {
       position: relative;
       flex: 1;
@@ -185,48 +224,49 @@
 
     .scene-type {
       background:
-        linear-gradient(to right, rgba(37, 99, 235, 0.12) 1px, transparent 1px) 0 0 / 28px 28px,
-        linear-gradient(to bottom, rgba(37, 99, 235, 0.12) 1px, transparent 1px) 0 0 / 28px 28px,
-        radial-gradient(circle at 20% 25%, #fff7e6 0%, #f8fafc 55%, #eef2ff 100%);
+        linear-gradient(to right, rgba(37, 99, 235, 0.11) 1px, transparent 1px) 0 0 / 26px 26px,
+        linear-gradient(to bottom, rgba(37, 99, 235, 0.11) 1px, transparent 1px) 0 0 / 26px 26px,
+        radial-gradient(circle at 18% 20%, #fff7ed 0%, #f8fafc 55%, #e0e7ff 100%);
       color: #0f172a;
-      padding: 28px 20px;
+      padding: 20px;
       display: grid;
       grid-template-columns: 1fr;
-      gap: 18px;
+      gap: 14px;
       align-content: center;
     }
     @media (min-width: 720px) {
       .scene-type {
         grid-template-columns: 1fr 1fr;
-        padding: 46px 54px;
+        padding: 46px 56px;
+        gap: 32px;
       }
     }
     .scene-type h2 {
       font-family: Georgia, "Times New Roman", serif;
-      font-size: clamp(24px, 4vw, 52px);
+      font-size: clamp(22px, 4.4vw, 52px);
       line-height: 1.06;
-      margin: 0 0 10px;
-      color: #091326;
+      margin: 0 0 8px;
+      letter-spacing: -0.025em;
     }
     .scene-type p {
-      font-size: 14px;
-      line-height: 1.55;
+      font-size: 13px;
+      line-height: 1.5;
       color: #334155;
       margin: 0;
     }
     .scene-type .mono-sample {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 12px;
-      line-height: 1.6;
-      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      line-height: 1.55;
+      padding: 12px 14px;
       border-radius: 14px;
       background: rgba(15, 23, 42, 0.06);
-      border: 1px solid rgba(15, 23, 42, 0.12);
+      border: 1px solid rgba(15, 23, 42, 0.11);
       color: #1e293b;
     }
 
     .scene-orbs {
-      background: #0e1320;
+      background: #0d1322;
     }
     .scene-orbs::before {
       content: "";
@@ -256,17 +296,17 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(54px, 14vw, 140px);
+      font-size: clamp(56px, 14vw, 150px);
       font-weight: 900;
       letter-spacing: -0.05em;
-      color: rgba(255, 255, 255, 0.85);
+      color: rgba(255, 255, 255, 0.88);
     }
 
     .scene-dark {
       background:
-        linear-gradient(to right, rgba(56, 189, 248, 0.16) 1px, transparent 1px) 0 0 / 34px 34px,
-        linear-gradient(to bottom, rgba(168, 85, 247, 0.16) 1px, transparent 1px) 0 0 / 34px 34px,
-        radial-gradient(circle at 60% 45%, #16223f 0%, #070912 75%);
+        linear-gradient(to right, rgba(56, 189, 248, 0.15) 1px, transparent 1px) 0 0 / 32px 32px,
+        linear-gradient(to bottom, rgba(168, 85, 247, 0.15) 1px, transparent 1px) 0 0 / 32px 32px,
+        radial-gradient(circle at 60% 45%, #16223f 0%, #070912 78%);
     }
     .scene-dark .neon-rings {
       position: absolute;
@@ -277,10 +317,10 @@
       gap: 24px;
     }
     .neon-circle {
-      width: min(52vw, 240px);
-      height: min(52vw, 240px);
+      width: min(46vw, 240px);
+      height: min(46vw, 240px);
       border-radius: 50%;
-      border: 12px solid #38bdf8;
+      border: 11px solid #38bdf8;
       box-shadow: 0 0 36px rgba(56, 189, 248, 0.6);
     }
     .neon-circle.alt {
@@ -290,23 +330,18 @@
     .neon-diagonal {
       position: absolute;
       width: 150%;
-      height: 22px;
+      height: 20px;
       background: linear-gradient(90deg, #22d3ee, #a855f7, #f59e0b, #ec4899);
       transform: rotate(-32deg);
     }
 
-    /* ================= INTERACTIVE PLAYGROUND ================= */
+    /* ================= PLAYGROUND ELEMENTS ================= */
     .stage-playground {
       position: relative;
       z-index: 10;
       flex: 1;
       width: 100%;
-      min-height: 390px;
-    }
-    @media (min-width: 768px) {
-      .stage-playground {
-        min-height: 490px;
-      }
+      min-height: 0;
     }
 
     .draggable-blorp {
@@ -321,70 +356,74 @@
 
     #demo-card {
       position: absolute;
-      width: min(88vw, 430px);
-      height: 280px;
-      padding: 18px 20px;
+      width: min(86vw, 370px);
+      height: 198px;
+      padding: 14px 16px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       color: #0b1220;
       z-index: 12;
     }
-    @media (min-width: 768px) {
+
+    @media (min-width: 960px) {
       #demo-card {
-        height: 380px;
+        width: 440px;
+        height: 390px;
         padding: 24px 26px 20px;
       }
     }
 
     .card-caption {
-      font-size: clamp(13.5px, 3.6vw, 16px);
+      font-size: clamp(12.5px, 3.2vw, 15.5px);
       font-weight: 700;
       letter-spacing: -0.015em;
       color: #0c121e;
-      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
     }
 
     .card-footer-block {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
     }
 
     .telemetry-row {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
     }
 
     .telemetry-chip {
-      padding: 4px 9px;
+      padding: 3px 8px;
       border-radius: 999px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       color: #111827;
-      background: rgba(255, 255, 255, 0.68);
-      border: 1px solid rgba(255, 255, 255, 0.9);
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
     }
 
     #demo-pill {
       position: absolute;
-      width: min(76vw, 390px);
-      height: 118px;
+      width: min(72vw, 305px);
+      height: 92px;
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 20;
     }
-    @media (min-width: 768px) {
+
+    @media (min-width: 960px) {
       #demo-pill {
-        height: 164px;
+        width: 420px;
+        height: 168px;
       }
     }
 
     .hero-wordmark {
-      font-size: clamp(46px, 11vw, 72px);
+      font-size: clamp(38px, 9.5vw, 72px);
       font-weight: 700;
       letter-spacing: -0.035em;
       color: #ffffff;
@@ -394,61 +433,51 @@
       pointer-events: none;
     }
 
-    /* ================= BOTTOM <blorp-ui> SHOWCASE DOCK (IN-FLOW, NEVER CLIPS) ================= */
+    /* ================= SINGLE-LINE HORIZONTAL DOCK RAIL ================= */
     .component-dock {
       position: relative;
       z-index: 25;
-      padding: 10px 14px 16px;
+      padding: 6px 12px 10px;
       display: flex;
-      flex-direction: column;
-      gap: 10px;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+      flex-shrink: 0;
     }
-    @media (min-width: 768px) {
+    .component-dock::-webkit-scrollbar {
+      display: none;
+    }
+
+    @media (min-width: 960px) {
       .component-dock {
         padding: 12px 20px 18px;
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
+        flex-wrap: wrap;
       }
     }
 
-    .dock-pills {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-    }
-
     blorp-ui.sample-chip {
-      padding: 10px 16px;
-      font-size: 13px;
+      flex-shrink: 0;
+      padding: 8px 15px;
+      font-size: 12.5px;
       font-weight: 700;
       color: #0b1220;
       cursor: pointer;
     }
 
-    .api-test-btn {
+    .dock-action {
+      flex-shrink: 0;
       appearance: none;
-      border: 1px solid rgba(15, 23, 42, 0.16);
-      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      background: rgba(255, 255, 255, 0.88);
       color: #0f172a;
-      padding: 9px 13px;
+      padding: 8px 13px;
       border-radius: 999px;
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
-    }
-
-    .stage-hint {
-      align-self: flex-start;
-      padding: 7px 13px;
-      border-radius: 999px;
-      background: rgba(13, 17, 26, 0.82);
-      color: #e2e8f0;
-      font-size: 11.5px;
-      font-weight: 500;
-      border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
     .stage-wrap.dark-scene #demo-card,
@@ -463,221 +492,390 @@
       border-color: rgba(255, 255, 255, 0.25);
     }
 
-    /* ================= MOBILE-FRIENDLY STUDIO PANEL ================= */
+    /* ================= LUXURY CONTROL STUDIO ================= */
     .studio-panel {
-      background: var(--panel-bg);
-      border-left: 1px solid var(--panel-border);
-      padding: 16px 16px 36px;
+      flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
-      gap: 14px;
-      max-height: 100vh;
-      overflow-y: auto;
+      background:
+        radial-gradient(circle at 100% 0%, rgba(96, 165, 250, 0.11) 0%, transparent 45%),
+        radial-gradient(circle at 0% 100%, rgba(52, 211, 153, 0.08) 0%, transparent 45%),
+        var(--surface);
+      border-top: 1px solid var(--border);
     }
 
-    .studio-header {
+    @media (min-width: 960px) {
+      .studio-panel {
+        height: 100dvh;
+        border-top: none;
+        border-left: 1px solid var(--border);
+      }
+    }
+
+    /* Pinned Top Strip inside Studio: Target + Presets + Tabs */
+    .studio-pinned {
+      padding: 10px 14px 0;
       display: flex;
-      align-items: flex-start;
+      flex-direction: column;
+      gap: 9px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(13, 18, 31, 0.85);
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+
+    .studio-top-row {
+      display: flex;
+      align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
-    .studio-header h1 {
-      margin: 0;
-      font-size: 16px;
+
+    .studio-title {
+      font-size: 13.5px;
       font-weight: 700;
-    }
-    .studio-sub {
-      margin: 3px 0 0;
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.4;
+      letter-spacing: -0.01em;
     }
 
-    .control-section {
-      background: rgba(255, 255, 255, 0.04);
+    .target-pills {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 3px;
+      border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 14px;
-      padding: 13px;
+    }
+
+    .target-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .target-btn.active {
+      background: linear-gradient(135deg, var(--accent), #3b82f6);
+      color: #06101c;
+      box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35);
+    }
+
+    .preset-rail {
       display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .preset-rail::-webkit-scrollbar {
+      display: none;
+    }
+
+    .preset-pill {
+      flex-shrink: 0;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.045);
+      color: #cbd5e1;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .preset-pill:hover,
+    .preset-pill:active {
+      border-color: var(--accent);
+      color: #ffffff;
+      background: rgba(96, 165, 250, 0.16);
+    }
+
+    /* Studio Category Tabs */
+    .studio-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .studio-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: color 0.16s ease, border-color 0.16s ease;
+    }
+    .studio-tab.active {
+      color: #ffffff;
+      border-bottom-color: var(--accent);
+    }
+
+    /* Scrollable Tab Panel */
+    .studio-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 28px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tab-pane {
+      display: none;
       flex-direction: column;
-      gap: 11px;
+      gap: 14px;
+    }
+    .tab-pane.active {
+      display: flex;
     }
 
-    .section-label {
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--text-muted);
-    }
-
-    .segmented {
+    /* Segmented 3-Way Pattern Selector */
+    .seg-3 {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
+      background: rgba(255, 255, 255, 0.04);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
     }
-    .seg-btn {
+    .seg-3 button {
       appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(255, 255, 255, 0.05);
-      color: #cbd5e1;
-      min-height: 38px;
-      padding: 6px;
-      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 9px;
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.15s ease;
     }
-    .seg-btn.active {
-      background: var(--accent);
-      color: #061124;
-      border-color: transparent;
-    }
-
-    .preset-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 7px;
-    }
-    .preset-btn {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      background: rgba(255, 255, 255, 0.05);
-      color: #e2e8f0;
-      min-height: 38px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      font-size: 12px;
-      font-weight: 600;
-      text-align: left;
-      cursor: pointer;
+    .seg-3 button.active {
+      background: rgba(255, 255, 255, 0.13);
+      color: #ffffff;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
 
-    .slider-row {
+    /* Tactile Custom Range Sliders */
+    .control-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 13px;
     }
-    .slider-head {
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slider-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 12.5px;
     }
-    .slider-name {
-      color: #dbe6fb;
+    .slider-label {
+      color: #e2e8f0;
       font-weight: 500;
     }
-    .slider-val {
+    .slider-num {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      color: #7cc0ff;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #93c5fd;
+      background: rgba(96, 165, 250, 0.12);
+      padding: 2px 7px;
+      border-radius: 6px;
     }
 
-    input[type="range"] {
+    input[type="range"].blorp-range {
+      -webkit-appearance: none;
+      appearance: none;
       width: 100%;
-      height: 28px;
-      accent-color: var(--accent);
-      cursor: pointer;
+      height: 8px;
+      border-radius: 999px;
+      outline: none;
       touch-action: pan-y;
-      margin: 0;
+      cursor: pointer;
+      background: linear-gradient(
+        90deg,
+        var(--accent) 0%,
+        var(--accent-2) var(--pct, 50%),
+        rgba(255, 255, 255, 0.12) var(--pct, 50%)
+      );
+    }
+    input[type="range"].blorp-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    input[type="range"].blorp-range::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
     }
 
-    .inline-row {
+    /* Tint Swatches & Switch */
+    .swatch-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      font-size: 12.5px;
-      color: #dbe6fb;
+      gap: 8px;
     }
-
-    select.studio-select {
-      background: #0f172a;
-      color: #f1f5f9;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      border-radius: 9px;
-      padding: 7px 10px;
-      font-size: 12.5px;
-    }
-
-    .color-controls {
+    .swatch-list {
       display: flex;
       align-items: center;
       gap: 8px;
     }
+    .swatch-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    .swatch-dot:active {
+      transform: scale(0.9);
+    }
     input[type="color"] {
-      width: 34px;
-      height: 30px;
+      width: 30px;
+      height: 28px;
       border: none;
-      border-radius: 7px;
+      border-radius: 8px;
       background: transparent;
       padding: 0;
+      cursor: pointer;
     }
 
-    .code-box {
-      background: #070a10;
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 500;
+      color: #e2e8f0;
+      cursor: pointer;
+    }
+    .toggle-switch {
+      appearance: none;
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+    .toggle-switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      transition: transform 0.2s ease;
+    }
+    .toggle-switch:checked {
+      background: var(--accent-2);
+    }
+    .toggle-switch:checked::after {
+      transform: translateX(20px);
+    }
+
+    /* Export Code Card */
+    .code-card {
+      background: #060910;
       border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 10px;
-      padding: 10px;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 11px;
+      background: rgba(255, 255, 255, 0.04);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .copy-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      padding: 4px 10px;
+      border-radius: 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    pre.code-body {
+      margin: 0;
+      padding: 11px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 11px;
       line-height: 1.5;
       color: #a5f3fc;
       white-space: pre-wrap;
       word-break: break-word;
-      max-height: 180px;
-      overflow-y: auto;
-      margin: 0;
-    }
-
-    .copy-btn {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.08);
-      color: #e2e8f0;
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .defaults-badge {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-      color: #86efac;
-      background: rgba(34, 197, 94, 0.12);
-      border: 1px solid rgba(34, 197, 94, 0.25);
-      border-radius: 10px;
-      padding: 9px 10px;
-      line-height: 1.5;
     }
   </style>
 </head>
 <body>
   <div class="file-warning" id="file-warning">
-    <strong>Opened via file://</strong> — Browsers block external ES module imports (<code>./index.js</code>) over <code>file://</code>.
-    Open this page via your <strong>GitHub Pages URL</strong> or run <code>npx serve .</code> to load <code>index.js</code>.
+    Opened via <code>file://</code> — Browsers block importing <code>./index.js</code> over <code>file://</code>.
+    Open via your <strong>GitHub Pages URL</strong> or run <code>npx serve .</code>
   </div>
 
-  <div class="app-shell">
+  <div class="app-shell" id="app-shell">
     <!-- ==================== INTERACTIVE STAGE ==================== -->
     <main class="stage-wrap" id="stage-wrap">
       <header class="stage-topbar">
-        <div class="brand-row">
-          <span class="brand-badge">Blorp Live Test</span>
-          <span class="engine-pill">
-            <span class="engine-dot" id="engine-dot"></span>
-            <span id="engine-label">Loading ./index.js…</span>
+        <div class="brand-group">
+          <span class="brand-logo">Blorp</span>
+          <span class="status-chip">
+            <span class="status-dot" id="engine-dot"></span>
+            <span id="engine-label">Loading…</span>
           </span>
         </div>
 
-        <div class="scene-tabs" role="tablist" aria-label="Background Scene">
-          <button class="scene-tab active" data-scene="bauhaus">Bauhaus</button>
-          <button class="scene-tab" data-scene="type">Typography</button>
-          <button class="scene-tab" data-scene="orbs">Orbs</button>
-          <button class="scene-tab" data-scene="dark">Dark Cyber</button>
+        <div class="topbar-right">
+          <div class="scene-tabs" role="tablist" aria-label="Background Scene">
+            <button class="scene-tab active" data-scene="bauhaus">Bauhaus</button>
+            <button class="scene-tab" data-scene="type">Type</button>
+            <button class="scene-tab" data-scene="orbs">Orbs</button>
+            <button class="scene-tab" data-scene="dark">Neon</button>
+          </div>
+          <button class="expand-btn" id="btn-expand" title="Expand stage" aria-label="Expand stage">⛶</button>
         </div>
       </header>
 
@@ -701,19 +899,16 @@
                 <stop offset="100%" stop-color="#fb8500" />
               </linearGradient>
             </defs>
-
             <rect width="1440" height="810" fill="url(#bgWash)" />
             <g transform="translate(720 405) rotate(-45) translate(-720 -405)">
               <rect x="-250" y="340" width="900" height="105" rx="52" fill="#4f6ee8" />
               <rect x="-150" y="445" width="980" height="72" fill="#f78154" />
               <rect x="-200" y="517" width="1100" height="62" fill="#ffb830" />
-
               <rect x="60" y="210" width="1600" height="4" fill="#4361ee" />
               <rect x="120" y="245" width="1600" height="3" fill="#ff6b6b" />
               <rect x="180" y="605" width="1500" height="6" fill="#2ec4b6" />
               <rect x="160" y="625" width="1500" height="10" fill="#ffb703" />
               <rect x="200" y="646" width="1500" height="5" fill="#4361ee" />
-
               <rect x="260" y="280" width="1280" height="112" rx="56" fill="#4d79e8" />
               <rect x="440" y="210" width="220" height="190" fill="#35c2b6" />
               <rect x="330" y="392" width="1180" height="96" fill="url(#coralGrad)" />
@@ -721,7 +916,6 @@
               <rect x="680" y="130" width="150" height="220" fill="#7048c9" />
               <rect x="920" y="110" width="165" height="380" rx="82" fill="#f67e4b" />
               <rect x="1085" y="180" width="140" height="360" fill="#ffbe33" />
-
               <rect x="220" y="675" width="840" height="72" fill="#39c2b6" />
               <rect x="520" y="747" width="800" height="110" fill="#5271e8" />
               <rect x="120" y="320" width="64" height="540" fill="#6f4cc9" opacity="0.92" />
@@ -729,7 +923,6 @@
               <rect x="338" y="450" width="8" height="420" fill="#5271e8" />
               <rect x="362" y="450" width="8" height="420" fill="#ff6b6b" />
             </g>
-
             <rect x="150" y="365" width="36" height="36" fill="#ffbe30" />
             <circle cx="264" cy="442" r="10" fill="#5271e8" />
             <circle cx="660" cy="760" r="46" fill="#4f6ee8" />
@@ -739,21 +932,18 @@
           </svg>
         </div>
 
-        <!-- SCENE 2: Typography & Grid -->
+        <!-- SCENE 2: Editorial Typography -->
         <div class="scene-layer scene-type" id="scene-type" hidden>
           <div>
             <h2>Optical glass bends light &amp; letterforms.</h2>
-            <p>
-              Drag the <strong>Blorp</strong> pill across this high-contrast editorial grid on mobile or desktop.
-            </p>
+            <p>Drag the <strong>Blorp</strong> pill over these crisp hairline grids and letterforms.</p>
           </div>
           <div class="mono-sample">
             <div>import { createBlorp } from './index.js';</div>
             <div>const lens = createBlorp('button', {</div>
             <div>&nbsp;&nbsp;refraction: 0.6,</div>
             <div>&nbsp;&nbsp;chromaticDispersion: 2.0,</div>
-            <div>&nbsp;&nbsp;domeCurve: 0.7,</div>
-            <div>&nbsp;&nbsp;blur: 2</div>
+            <div>&nbsp;&nbsp;domeCurve: 0.7, blur: 2</div>
             <div>});</div>
           </div>
         </div>
@@ -764,7 +954,7 @@
           <div class="orb-label">OPTICS</div>
         </div>
 
-        <!-- SCENE 4: Dark Cyber Matrix -->
+        <!-- SCENE 4: Dark Neon -->
         <div class="scene-layer scene-dark" id="scene-dark" hidden>
           <div class="neon-rings">
             <div class="neon-circle"></div>
@@ -784,7 +974,7 @@
                 <span class="telemetry-chip" id="tel-blur">Blur: 14px</span>
                 <span class="telemetry-chip" id="tel-refraction">Refraction: 0.6</span>
                 <span class="telemetry-chip" id="tel-dispersion">Dispersion: 2.0</span>
-                <span class="telemetry-chip" id="tel-caustics">Fluid Caustics: On</span>
+                <span class="telemetry-chip" id="tel-caustics">Caustics: On</span>
               </div>
             </div>
           </div>
@@ -794,202 +984,204 @@
           </div>
         </div>
 
-        <!-- IN-FLOW <blorp-ui> SHOWCASE DOCK (NEVER COVERS CARD ON MOBILE) -->
+        <!-- SINGLE-LINE SWIPEABLE <blorp-ui> RAIL -->
         <div class="component-dock">
-          <div class="dock-pills">
-            <blorp-ui
-              id="chip-liquid"
-              class="sample-chip"
-              refraction-pattern="liquid"
-              curvature="999">
-              Liquid Pattern
-            </blorp-ui>
-
-            <blorp-ui
-              id="chip-ripple"
-              class="sample-chip"
-              refraction-pattern="ripple"
-              curvature="999">
-              Ripple Optics
-            </blorp-ui>
-
-            <blorp-ui
-              id="chip-default"
-              class="sample-chip"
-              curvature="999">
-              Default &lt;blorp-ui&gt;
-            </blorp-ui>
-
-            <button class="api-test-btn" id="btn-test-toggle">Test destroyBlorp()</button>
-            <button class="api-test-btn" id="btn-create-blorp">+ Spawn Orb</button>
-            <button class="api-test-btn" id="btn-reset-pos">Reset Layout</button>
-          </div>
-
-          <div class="stage-hint">Touch &amp; drag Blorp pill or card across lines</div>
+          <blorp-ui id="chip-liquid" class="sample-chip" refraction-pattern="liquid" curvature="999">
+            Liquid
+          </blorp-ui>
+          <blorp-ui id="chip-ripple" class="sample-chip" refraction-pattern="ripple" curvature="999">
+            Ripple
+          </blorp-ui>
+          <blorp-ui id="chip-default" class="sample-chip" curvature="999">
+            &lt;blorp-ui&gt;
+          </blorp-ui>
+          <button class="dock-action" id="btn-create-blorp">+ Orb</button>
+          <button class="dock-action" id="btn-test-toggle">Destroy</button>
+          <button class="dock-action" id="btn-reset-pos">Reset</button>
         </div>
       </div>
     </main>
 
-    <!-- ==================== STUDIO TUNER SIDEBAR ==================== -->
+    <!-- ==================== MOBILE-FIRST CONTROL DECK ==================== -->
     <aside class="studio-panel" aria-label="Blorp Optical Studio">
-      <div class="studio-header">
-        <div>
-          <h1>Blorp Optical Studio</h1>
-          <p class="studio-sub">Testing live <code>./index.js</code> defaults &amp; real-time updates</p>
+      <div class="studio-pinned">
+        <div class="studio-top-row">
+          <span class="studio-title">Optical Tuner</span>
+          <div class="target-pills" id="target-selector">
+            <button class="target-btn active" data-target="pill">Pill</button>
+            <button class="target-btn" data-target="card">Card</button>
+            <button class="target-btn" data-target="chip">Liquid</button>
+          </div>
+        </div>
+
+        <div class="preset-rail">
+          <button class="preset-pill" data-preset="libraryDefault">Defaults</button>
+          <button class="preset-pill" data-preset="frostedCard">Frosted Card</button>
+          <button class="preset-pill" data-preset="moltenLiquid">Molten Liquid</button>
+          <button class="preset-pill" data-preset="waterRipple">Water Ripple</button>
+          <button class="preset-pill" data-preset="crystalClear">Crystal Droplet</button>
+        </div>
+
+        <div class="studio-tabs" role="tablist">
+          <button class="studio-tab active" data-tab="optics">Optics</button>
+          <button class="studio-tab" data-tab="rim">Rim &amp; Glow</button>
+          <button class="studio-tab" data-tab="finish">Finish</button>
+          <button class="studio-tab" data-tab="export">Code</button>
         </div>
       </div>
 
-      <div class="defaults-badge" id="defaults-badge">
-        Checking BlorpDefaults from ./index.js…
-      </div>
-
-      <div class="control-section">
-        <span class="section-label">Target Element</span>
-        <div class="segmented" id="target-selector">
-          <button class="seg-btn active" data-target="pill">Hero Pill</button>
-          <button class="seg-btn" data-target="card">Glass Card</button>
-          <button class="seg-btn" data-target="chip">Liquid Chip</button>
-        </div>
-      </div>
-
-      <div class="control-section">
-        <span class="section-label">Presets</span>
-        <div class="preset-grid">
-          <button class="preset-btn" data-preset="libraryDefault">Library Defaults</button>
-          <button class="preset-btn" data-preset="frostedCard">Frosted Card</button>
-          <button class="preset-btn" data-preset="moltenLiquid">Molten Liquid</button>
-          <button class="preset-btn" data-preset="waterRipple">Water Ripple</button>
-        </div>
-      </div>
-
-      <div class="control-section">
-        <span class="section-label">Optical Refraction &amp; Dispersion</span>
-
-        <div class="inline-row">
-          <span>refractionPattern</span>
-          <select class="studio-select" id="ctrl-pattern">
-            <option value="lensing">lensing</option>
-            <option value="liquid">liquid</option>
-            <option value="ripple">ripple</option>
-          </select>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">refraction</span>
-            <span class="slider-val" id="val-refraction">0.60</span>
+      <div class="studio-body">
+        <!-- TAB 1: OPTICS -->
+        <section class="tab-pane active" id="pane-optics">
+          <div class="seg-3" id="pattern-seg">
+            <button data-pattern="lensing" class="active">Lensing</button>
+            <button data-pattern="liquid">Liquid</button>
+            <button data-pattern="ripple">Ripple</button>
           </div>
-          <input type="range" id="ctrl-refraction" min="0" max="2" step="0.05" value="0.6" />
-        </div>
 
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">chromaticDispersion</span>
-            <span class="slider-val" id="val-dispersion">2.00</span>
+          <div class="control-card">
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Refraction</span>
+                <span class="slider-num" id="val-refraction">0.60</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-refraction" min="0" max="2" step="0.05" value="0.6" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Chromatic Dispersion</span>
+                <span class="slider-num" id="val-dispersion">2.00</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-dispersion" min="0" max="2" step="0.05" value="2.0" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Dome Curve</span>
+                <span class="slider-num" id="val-dome">0.70</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-dome" min="0" max="2" step="0.05" value="0.7" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Backdrop Blur</span>
+                <span class="slider-num" id="val-blur">2px</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-blur" min="0" max="32" step="0.5" value="2" />
+            </div>
           </div>
-          <input type="range" id="ctrl-dispersion" min="0" max="2" step="0.05" value="2.0" />
-        </div>
+        </section>
 
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">domeCurve</span>
-            <span class="slider-val" id="val-dome">0.70</span>
+        <!-- TAB 2: RIM & GLOW -->
+        <section class="tab-pane" id="pane-rim">
+          <div class="control-card">
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Bezel Width</span>
+                <span class="slider-num" id="val-bezel">8px</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-bezel" min="0" max="24" step="0.5" value="8" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Specular Intensity</span>
+                <span class="slider-num" id="val-specular">0.90</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-specular" min="0" max="1" step="0.02" value="0.9" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Caustic Strength</span>
+                <span class="slider-num" id="val-caustic">0.85</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-caustic" min="0" max="1" step="0.02" value="0.85" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Fresnel Glaze</span>
+                <span class="slider-num" id="val-fresnel">0.78</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-fresnel" min="0" max="1" step="0.02" value="0.78" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Corner Curvature</span>
+                <span class="slider-num" id="val-curvature">999px</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-curvature" min="0" max="160" step="1" value="160" />
+            </div>
           </div>
-          <input type="range" id="ctrl-dome" min="0" max="2" step="0.05" value="0.7" />
-        </div>
+        </section>
 
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">blur (px)</span>
-            <span class="slider-val" id="val-blur">2px</span>
+        <!-- TAB 3: FINISH -->
+        <section class="tab-pane" id="pane-finish">
+          <div class="control-card">
+            <div class="swatch-row">
+              <div class="swatch-list" aria-label="Glass Tint Presets">
+                <button class="swatch-dot" data-color="#ffffff" style="background:#ffffff" title="Clear White"></button>
+                <button class="swatch-dot" data-color="#60a5fa" style="background:#60a5fa" title="Glacier Blue"></button>
+                <button class="swatch-dot" data-color="#34d399" style="background:#34d399" title="Mint Glass"></button>
+                <button class="swatch-dot" data-color="#f472b6" style="background:#f472b6" title="Rose Quartz"></button>
+                <button class="swatch-dot" data-color="#0f172a" style="background:#0f172a" title="Smoked Obsidian"></button>
+              </div>
+              <input type="color" id="ctrl-tint-color" value="#ffffff" aria-label="Custom Tint Color" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Tint Opacity</span>
+                <span class="slider-num" id="val-alpha">0.12</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-tint-alpha" min="0" max="0.6" step="0.01" value="0.12" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Saturation</span>
+                <span class="slider-num" id="val-saturation">1.30</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-saturation" min="0.5" max="2.4" step="0.02" value="1.3" />
+            </div>
+
+            <div class="slider-item">
+              <div class="slider-meta">
+                <span class="slider-label">Light Angle</span>
+                <span class="slider-num" id="val-angle">315°</span>
+              </div>
+              <input class="blorp-range" type="range" id="ctrl-angle" min="0" max="360" step="1" value="315" />
+            </div>
+
+            <label class="toggle-row">
+              <span>Interactive Hover Optics</span>
+              <input class="toggle-switch" type="checkbox" id="ctrl-interactive" checked />
+            </label>
           </div>
-          <input type="range" id="ctrl-blur" min="0" max="32" step="0.5" value="2" />
-        </div>
-      </div>
+        </section>
 
-      <div class="control-section">
-        <span class="section-label">Bezel, Caustics &amp; Fresnel</span>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">bezelWidth (px)</span>
-            <span class="slider-val" id="val-bezel">8px</span>
+        <!-- TAB 4: EXPORT CODE -->
+        <section class="tab-pane" id="pane-export">
+          <div class="code-card">
+            <div class="code-head">
+              <span>JavaScript API</span>
+              <button class="copy-btn" data-copy="code-js">Copy JS</button>
+            </div>
+            <pre class="code-body" id="code-js"></pre>
           </div>
-          <input type="range" id="ctrl-bezel" min="0" max="24" step="0.5" value="8" />
-        </div>
 
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">specularIntensity</span>
-            <span class="slider-val" id="val-specular">0.90</span>
+          <div class="code-card">
+            <div class="code-head">
+              <span>HTML &lt;blorp-ui&gt; Tag</span>
+              <button class="copy-btn" data-copy="code-html">Copy HTML</button>
+            </div>
+            <pre class="code-body" id="code-html"></pre>
           </div>
-          <input type="range" id="ctrl-specular" min="0" max="1" step="0.02" value="0.9" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">causticStrength</span>
-            <span class="slider-val" id="val-caustic">0.85</span>
-          </div>
-          <input type="range" id="ctrl-caustic" min="0" max="1" step="0.02" value="0.85" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">fresnel</span>
-            <span class="slider-val" id="val-fresnel">0.78</span>
-          </div>
-          <input type="range" id="ctrl-fresnel" min="0" max="1" step="0.02" value="0.78" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">curvature / borderRadius</span>
-            <span class="slider-val" id="val-curvature">999px</span>
-          </div>
-          <input type="range" id="ctrl-curvature" min="0" max="160" step="1" value="160" />
-        </div>
-      </div>
-
-      <div class="control-section">
-        <span class="section-label">Tint &amp; Lighting</span>
-
-        <div class="inline-row">
-          <span>tint (color + alpha)</span>
-          <div class="color-controls">
-            <input type="color" id="ctrl-tint-color" value="#ffffff" />
-            <input type="range" id="ctrl-tint-alpha" min="0" max="0.6" step="0.01" value="0.12" style="width: 110px;" />
-          </div>
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">saturation</span>
-            <span class="slider-val" id="val-saturation">1.30</span>
-          </div>
-          <input type="range" id="ctrl-saturation" min="0.5" max="2.4" step="0.02" value="1.3" />
-        </div>
-
-        <div class="slider-row">
-          <div class="slider-head">
-            <span class="slider-name">lightAngle (deg)</span>
-            <span class="slider-val" id="val-angle">315°</span>
-          </div>
-          <input type="range" id="ctrl-angle" min="0" max="360" step="1" value="315" />
-        </div>
-
-        <label class="inline-row" style="cursor:pointer;">
-          <span>interactive (hover / pointer fresnel)</span>
-          <input type="checkbox" id="ctrl-interactive" checked />
-        </label>
-      </div>
-
-      <div class="control-section">
-        <div class="inline-row">
-          <span class="section-label">Live Config Output</span>
-          <button class="copy-btn" id="btn-copy-code">Copy Options</button>
-        </div>
-        <pre class="code-box" id="code-preview"></pre>
+        </section>
       </div>
     </aside>
   </div>
@@ -1000,7 +1192,6 @@
     }
   </script>
 
-  <!-- ==================== LIVE MODULE IMPORT FROM ./index.js ==================== -->
   <script type="module">
     import {
       createBlorp,
@@ -1011,24 +1202,15 @@
 
     const statusDot = document.getElementById('engine-dot');
     const statusLabel = document.getElementById('engine-label');
-    const supportsSvg = supportsLiquidRefraction();
-
-    if (supportsSvg) {
-      statusLabel.textContent = 'Loaded ./index.js • SVG Refraction Active';
+    if (supportsLiquidRefraction()) {
+      statusLabel.textContent = 'SVG Optics Live';
     } else {
       statusDot.classList.add('fallback');
-      statusLabel.textContent = 'Loaded ./index.js • Frosted Caustic Fallback';
+      statusLabel.textContent = 'Frosted Fallback';
     }
 
-    document.getElementById('defaults-badge').textContent =
-      `Verified BlorpDefaults -> refraction: ${BlorpDefaults.refraction}, chromaticDispersion: ${BlorpDefaults.chromaticDispersion}, domeCurve: ${BlorpDefaults.domeCurve}, blur: ${BlorpDefaults.blur}px, pattern: "${BlorpDefaults.refractionPattern}"`;
-
-    // Initialize stage elements using the live library defaults
     const CONFIGS = {
-      pill: {
-        ...BlorpDefaults,
-        curvature: 999
-      },
+      pill: { ...BlorpDefaults, curvature: 999 },
       card: {
         ...BlorpDefaults,
         blur: 14,
@@ -1037,11 +1219,7 @@
         curvature: 24,
         tint: 'rgba(255, 255, 255, 0.18)'
       },
-      chip: {
-        ...BlorpDefaults,
-        refractionPattern: 'liquid',
-        curvature: 999
-      }
+      chip: { ...BlorpDefaults, refractionPattern: 'liquid', curvature: 999 }
     };
 
     const PRESETS = {
@@ -1069,9 +1247,19 @@
         chromaticDispersion: 1.2,
         domeCurve: 0.55,
         curvature: 999
+      },
+      crystalClear: {
+        ...BlorpDefaults,
+        refraction: 0.95,
+        chromaticDispersion: 0.75,
+        blur: 0,
+        domeCurve: 0.95,
+        tint: 'rgba(255, 255, 255, 0.05)',
+        curvature: 999
       }
     };
 
+    const appShell = document.getElementById('app-shell');
     const playgroundEl = document.getElementById('stage-playground');
     const cardEl = document.getElementById('demo-card');
     const pillEl = document.getElementById('demo-pill');
@@ -1081,40 +1269,42 @@
     applyBlorp(pillEl, CONFIGS.pill);
     chipEl.updateBlorp(CONFIGS.chip);
 
-    // Responsive initial layout positioning (keeps pill & card well centered on mobile & desktop)
     function centerStageElements() {
       const box = playgroundEl.getBoundingClientRect();
       const cardRect = cardEl.getBoundingClientRect();
       const pillRect = pillEl.getBoundingClientRect();
-      const isNarrow = window.innerWidth < 768;
+      if (box.width < 10 || box.height < 10) return;
 
-      if (isNarrow) {
-        const cardLeft = Math.max(12, (box.width - cardRect.width) / 2);
-        const cardTop = Math.max(76, (box.height - cardRect.height) / 2 + 20);
+      if (window.innerWidth < 960) {
+        const cardLeft = Math.max(10, (box.width - cardRect.width) / 2);
+        const cardTop = Math.max(38, (box.height - cardRect.height) / 2 + 16);
         cardEl.style.left = `${Math.round(cardLeft)}px`;
         cardEl.style.top = `${Math.round(cardTop)}px`;
 
-        const pillLeft = Math.max(12, (box.width - pillRect.width) / 2);
-        const pillTop = Math.max(14, cardTop - pillRect.height * 0.48);
+        const pillLeft = Math.max(10, (box.width - pillRect.width) / 2);
+        const pillTop = Math.max(8, cardTop - pillRect.height * 0.45);
         pillEl.style.left = `${Math.round(pillLeft)}px`;
         pillEl.style.top = `${Math.round(pillTop)}px`;
       } else {
-        const cardLeft = Math.max(16, box.width * 0.5 - 50);
-        const cardTop = Math.max(20, (box.height - cardRect.height) / 2);
-        cardEl.style.left = `${Math.round(cardLeft)}px`;
-        cardEl.style.top = `${Math.round(cardTop)}px`;
-
-        const pillLeft = Math.max(16, box.width * 0.5 - 270);
-        const pillTop = Math.max(20, (box.height - pillRect.height) / 2);
-        pillEl.style.left = `${Math.round(pillLeft)}px`;
-        pillEl.style.top = `${Math.round(pillTop)}px`;
+        cardEl.style.left = `${Math.round(Math.max(16, box.width * 0.5 - 50))}px`;
+        cardEl.style.top = `${Math.round(Math.max(20, (box.height - cardRect.height) / 2))}px`;
+        pillEl.style.left = `${Math.round(Math.max(16, box.width * 0.5 - 270))}px`;
+        pillEl.style.top = `${Math.round(Math.max(20, (box.height - pillRect.height) / 2))}px`;
       }
     }
 
-    centerStageElements();
+    requestAnimationFrame(centerStageElements);
     document.getElementById('btn-reset-pos').addEventListener('click', centerStageElements);
 
-    // Touch + Mouse dragging
+    // Mobile stage expand toggle
+    const expandBtn = document.getElementById('btn-expand');
+    expandBtn.addEventListener('click', () => {
+      const expanded = appShell.classList.toggle('stage-expanded');
+      expandBtn.textContent = expanded ? '✕' : '⛶';
+      setTimeout(centerStageElements, 300);
+    });
+
+    // Bounded Touch + Mouse Dragging
     function makeDraggable(el) {
       let dragging = false;
       let startX = 0;
@@ -1123,15 +1313,13 @@
       let origTop = 0;
 
       el.addEventListener('pointerdown', (e) => {
-        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
         dragging = true;
         el.setPointerCapture(e.pointerId);
         const parentRect = playgroundEl.getBoundingClientRect();
         const rect = el.getBoundingClientRect();
         origLeft = rect.left - parentRect.left;
         origTop = rect.top - parentRect.top;
-        el.style.left = `${origLeft}px`;
-        el.style.top = `${origTop}px`;
         startX = e.clientX;
         startY = e.clientY;
         if (el === pillEl) {
@@ -1142,8 +1330,13 @@
 
       el.addEventListener('pointermove', (e) => {
         if (!dragging) return;
-        el.style.left = `${origLeft + (e.clientX - startX)}px`;
-        el.style.top = `${origTop + (e.clientY - startY)}px`;
+        const parentRect = playgroundEl.getBoundingClientRect();
+        const rect = el.getBoundingClientRect();
+        const minVis = 44;
+        const nextLeft = Math.min(parentRect.width - minVis, Math.max(minVis - rect.width, origLeft + (e.clientX - startX)));
+        const nextTop = Math.min(parentRect.height - minVis, Math.max(minVis - rect.height, origTop + (e.clientY - startY)));
+        el.style.left = `${Math.round(nextLeft)}px`;
+        el.style.top = `${Math.round(nextTop)}px`;
       });
 
       const stop = () => { dragging = false; };
@@ -1175,12 +1368,21 @@
       });
     });
 
-    // Controls binding
+    // Studio Tabs
+    document.querySelectorAll('.studio-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.studio-tab').forEach((t) => t.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach((p) => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(`pane-${tab.dataset.tab}`).classList.add('active');
+      });
+    });
+
+    // Controls Binding & Gradient Track Painting
     let activeTargetKey = 'pill';
     const TARGET_ELS = { pill: pillEl, card: cardEl, chip: chipEl };
 
     const ctrls = {
-      pattern: document.getElementById('ctrl-pattern'),
       refraction: document.getElementById('ctrl-refraction'),
       dispersion: document.getElementById('ctrl-dispersion'),
       dome: document.getElementById('ctrl-dome'),
@@ -1207,9 +1409,20 @@
       caustic: document.getElementById('val-caustic'),
       fresnel: document.getElementById('val-fresnel'),
       curvature: document.getElementById('val-curvature'),
+      alpha: document.getElementById('val-alpha'),
       saturation: document.getElementById('val-saturation'),
       angle: document.getElementById('val-angle')
     };
+
+    function paintRangeTracks() {
+      document.querySelectorAll('input[type="range"].blorp-range').forEach((input) => {
+        const min = Number(input.min) || 0;
+        const max = Number(input.max) || 100;
+        const val = Number(input.value) || 0;
+        const pct = ((val - min) / (max - min)) * 100;
+        input.style.setProperty('--pct', `${pct.toFixed(1)}%`);
+      });
+    }
 
     function parseRgba(rgbaStr) {
       const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/i.exec(rgbaStr || '');
@@ -1234,7 +1447,7 @@
       document.getElementById('tel-blur').textContent = `Blur: ${c.blur}px`;
       document.getElementById('tel-refraction').textContent = `Refraction: ${c.refraction}`;
       document.getElementById('tel-dispersion').textContent = `Dispersion: ${c.chromaticDispersion}`;
-      document.getElementById('tel-caustics').textContent = `Fluid Caustics: ${c.causticStrength > 0.1 ? 'On' : 'Off'}`;
+      document.getElementById('tel-caustics').textContent = `Caustics: ${c.causticStrength > 0.1 ? 'On' : 'Off'}`;
     }
 
     function renderReadouts() {
@@ -1247,16 +1460,25 @@
       vals.specular.textContent = Number(cfg.specularIntensity).toFixed(2);
       vals.caustic.textContent = Number(cfg.causticStrength).toFixed(2);
       vals.fresnel.textContent = Number(cfg.fresnel).toFixed(2);
-      vals.curvature.textContent = cfg.curvature >= 160 ? '999px (pill)' : `${cfg.curvature}px`;
+      vals.curvature.textContent = cfg.curvature >= 160 ? '999px' : `${cfg.curvature}px`;
+      vals.alpha.textContent = Number(parseRgba(cfg.tint).alpha).toFixed(2);
       vals.saturation.textContent = Number(cfg.saturation).toFixed(2);
       vals.angle.textContent = `${cfg.lightAngle}°`;
-      document.getElementById('code-preview').textContent =
+
+      document.getElementById('code-js').textContent =
         `applyBlorp(element, ${JSON.stringify(cfg, null, 2)});`;
+
+      document.getElementById('code-html').textContent =
+        `<blorp-ui\n  refraction="${cfg.refraction}"\n  refraction-pattern="${cfg.refractionPattern}"\n  dispersion="${cfg.chromaticDispersion}"\n  dome-curve="${cfg.domeCurve}"\n  blur="${cfg.blur}"\n  bezel-width="${cfg.bezelWidth}"\n  curvature="${cfg.curvature}"\n  tint="${cfg.tint}">\n  Blorp\n</blorp-ui>`;
+
+      paintRangeTracks();
     }
 
     function syncSidebarFromConfig() {
       const cfg = CONFIGS[activeTargetKey];
-      ctrls.pattern.value = cfg.refractionPattern;
+      document.querySelectorAll('#pattern-seg button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.pattern === cfg.refractionPattern);
+      });
       ctrls.refraction.value = cfg.refraction;
       ctrls.dispersion.value = cfg.chromaticDispersion;
       ctrls.dome.value = cfg.domeCurve;
@@ -1277,7 +1499,6 @@
 
     function applySidebarChange() {
       const cfg = CONFIGS[activeTargetKey];
-      cfg.refractionPattern = ctrls.pattern.value;
       cfg.refraction = Number(ctrls.refraction.value);
       cfg.chromaticDispersion = Number(ctrls.dispersion.value);
       cfg.domeCurve = Number(ctrls.dome.value);
@@ -1303,16 +1524,31 @@
       el.addEventListener('change', applySidebarChange);
     });
 
-    document.querySelectorAll('#target-selector .seg-btn').forEach((btn) => {
+    document.querySelectorAll('#pattern-seg button').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('#target-selector .seg-btn').forEach((b) => b.classList.remove('active'));
+        CONFIGS[activeTargetKey].refractionPattern = btn.dataset.pattern;
+        TARGET_ELS[activeTargetKey].updateBlorp?.(CONFIGS[activeTargetKey]);
+        syncSidebarFromConfig();
+      });
+    });
+
+    document.querySelectorAll('.swatch-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        ctrls.tintColor.value = dot.dataset.color;
+        applySidebarChange();
+      });
+    });
+
+    document.querySelectorAll('#target-selector .target-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#target-selector .target-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         activeTargetKey = btn.dataset.target;
         syncSidebarFromConfig();
       });
     });
 
-    document.querySelectorAll('.preset-btn').forEach((btn) => {
+    document.querySelectorAll('.preset-pill').forEach((btn) => {
       btn.addEventListener('click', () => {
         const preset = PRESETS[btn.dataset.preset];
         if (!preset) return;
@@ -1323,14 +1559,18 @@
       });
     });
 
-    document.getElementById('btn-copy-code').addEventListener('click', async (e) => {
-      try {
-        await navigator.clipboard.writeText(document.getElementById('code-preview').textContent);
-        e.target.textContent = 'Copied!';
-        setTimeout(() => { e.target.textContent = 'Copy Options'; }, 1200);
-      } catch {
-        e.target.textContent = 'Select text';
-      }
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const text = document.getElementById(btn.dataset.copy).textContent;
+        const orig = btn.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = orig; }, 1200);
+        } catch {
+          btn.textContent = 'Select text';
+        }
+      });
     });
 
     let pillDestroyed = false;
@@ -1339,11 +1579,11 @@
       if (!pillDestroyed) {
         pillEl.destroyBlorp?.();
         pillDestroyed = true;
-        toggleBtn.textContent = 'Re-apply Blorp';
+        toggleBtn.textContent = 'Re-apply';
       } else {
         applyBlorp(pillEl, CONFIGS.pill);
         pillDestroyed = false;
-        toggleBtn.textContent = 'Test destroyBlorp()';
+        toggleBtn.textContent = 'Destroy';
       }
     });
 
@@ -1354,15 +1594,15 @@
       orb.className = 'draggable-blorp';
       orb.style.cssText = `
         position: absolute;
-        left: ${28 + (spawnCount % 4) * 36}px;
-        top: ${34 + (spawnCount % 3) * 36}px;
-        width: 108px;
-        height: 108px;
+        left: ${18 + (spawnCount % 4) * 32}px;
+        top: ${18 + (spawnCount % 3) * 32}px;
+        width: 92px;
+        height: 92px;
         display: flex;
         align-items: center;
         justify-content: center;
         font-weight: 700;
-        font-size: 13px;
+        font-size: 12.5px;
         color: #ffffff;
         text-shadow: 0 2px 6px rgba(15, 23, 42, 0.35);
         z-index: ${24 + spawnCount};
