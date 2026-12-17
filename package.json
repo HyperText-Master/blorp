@@ -1,0 +1,34 @@
+{
+  "name": "blorp",
+  "version": "1.0.0",
+  "description": "Standalone zero-dependency liquid glass UI library with real-time SVG optical refraction, barrel lensing, chromatic dispersion, and rim caustics.",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "exports": {
+    ".": {
+      "import": "./index.js",
+      "default": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "package.json"
+  ],
+  "sideEffects": true,
+  "keywords": [
+    "liquid-glass",
+    "glassmorphism",
+    "refraction",
+    "chromatic-dispersion",
+    "svg-filter",
+    "caustics",
+    "web-components",
+    "ui",
+    "zero-dependency"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
