@@ -3,12 +3,12 @@
 Standalone, zero-dependency JavaScript ES module library for liquid glass UI with real-time SVG optical refraction, barrel lensing, chromatic dispersion, Fresnel glaze, and curved rim caustics.
 
 ## Quick Import (Browser ES Module)
-
+```js
 import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/YOUR_REPO@main/index.js';
 
 Or install via GitHub:
 
-npm install github:HyperText-Master/YOUR_REPO
+npm install github:HyperText-Master/blorp
 
 APIs
 
@@ -27,7 +27,7 @@ APIs
 Example Usage
 
 <script type="module">
-  import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/YOUR_REPO@main/index.js';
+  import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/blorp@v1.0.0/index.js';
 
   const btn = createBlorp('button', { curvature: 999 });
   btn.textContent = 'Blorp Button';
