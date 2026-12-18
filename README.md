@@ -13,20 +13,20 @@ npm install github:HyperText-Master/blorp
 ```
 APIs
 
-1.  createBlorp(tagName, options) — Creates and returns a new DOM element
+1.  ```createBlorp(tagName, options)``` — Creates and returns a new DOM element
     wrapped in Blorp liquid glass.
-2.  applyBlorp(element, options) — Enhances an existing DOM element into a Blorp
+2.  ```applyBlorp(element, options)``` — Enhances an existing DOM element into a Blorp
     surface.
-3.  <blorp-ui> — Registered Custom Web Component (<blorp-ui
-    curvature="999">Click me</blorp-ui>).
+3.  ```<blorp-ui>``` — Registered Custom Web Component (```<blorp-ui
+    curvature="999">Click me</blorp-ui>```).
 4.  Element Methods:
-      - element.updateBlorp(newOptions) — Updates any option smoothly in real
+      - ```element.updateBlorp(newOptions)``` — Updates any option smoothly in real
         time.
-      - element.destroyBlorp() — Cleanly removes SVG filters, layers, observers,
+      - ```element.destroyBlorp()``` — Cleanly removes SVG filters, layers, observers,
         and event listeners.
 
 Example Usage
-
+```js
 <script type="module">
   import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/blorp@v1.0.0/index.js';
 
@@ -39,6 +39,7 @@ Example Usage
 </script>
 
 <blorp-ui refraction="0.85" dispersion="1.2" curvature="999">Liquid Glass</blorp-ui>
+```
 
 Options & Defaults
 
