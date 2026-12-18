@@ -4,7 +4,7 @@ Standalone, zero-dependency JavaScript ES module library for liquid glass UI wit
 
 ## Quick Import (Browser ES Module)
 ```js
-import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/YOUR_REPO@main/index.js';
+import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/blorp@v1.0.0/index.js';
 ```
 
 Or install via GitHub:
