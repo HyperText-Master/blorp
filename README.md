@@ -5,11 +5,12 @@ Standalone, zero-dependency JavaScript ES module library for liquid glass UI wit
 ## Quick Import (Browser ES Module)
 ```js
 import { createBlorp, applyBlorp } from 'https://cdn.jsdelivr.net/gh/HyperText-Master/YOUR_REPO@main/index.js';
+```
 
 Or install via GitHub:
-
+```js
 npm install github:HyperText-Master/blorp
-
+```
 APIs
 
 1.  createBlorp(tagName, options) — Creates and returns a new DOM element
