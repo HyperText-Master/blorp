@@ -1,8 +1,26 @@
 /**
- * @fileoverview Blorp — Standalone, zero-dependency liquid glass & optical refraction library.
- * Dynamically generates per-element C∞ smooth SDF displacement maps, SVG filters
- * (<feDisplacementMap>, <feTurbulence>, <feConvolveMatrix>, <feColorMatrix>, <feBlend>),
- * chromatic RGB dispersion, Fresnel highlights, and multi-layered rim caustics.
+ * @fileoverview Blorp — Standalone, zero-dependency Apple-inspired liquid glass & optical refraction library.
+ * Dynamically generates per-element C∞ smooth SDF displacement maps (analytical gradients +
+ * 4-way quadrant symmetry + C2 quartic meniscus lip), uniform edge-to-edge backdrop blur,
+ * lean SVG optical filters, smooth energy-conserving spectral dispersion, Fresnel sheen, and
+ * dual-arc liquid-glass rim caustics.
+ *
+ * Key engineering techniques:
+ * - C2 quartic meniscus bezel + calm crystal center: dramatic liquid-glass edge bend while
+ *   keeping interior text razor-sharp and readable
+ * - Vivid smooth spectral dispersion (0.90/0.14/0, 0.10/0.72/0.10, 0/0.14/0.90): clear prism
+ *   shimmer along curved rims with soft green overlap to prevent harsh RGB triple-vision
+ * - Auto-collapses 3-pass dispersion → 1 single pass when dispersion is negligible or blur >= 12px
+ *   (4.5× fewer GPU filter primitives with zero visible loss)
+ * - Exact `inset: 0; border-radius: inherit;` refraction layer with CSS `blur()` applied BEFORE
+ *   `url(#filter)` so Chromium blurs uniformly edge-to-edge with crisp subpixel rounded corners
+ * - Analytical SDF gradients + quarter-symmetry bake + reusable offscreen scratch canvas
+ * - C2 quintic fBm noise baked directly into `liquid` displacement maps (zero per-frame
+ *   <feTurbulence> or <feConvolveMatrix> overhead, zero alpha drift)
+ * - Persistent vector dual-arc caustics SVG (mutates only gradient coords — zero innerHTML thrash,
+ *   zero per-element <feGaussianBlur>)
+ * - Shared bounded LRU cache for identical displacement maps across sibling buttons/cards
+ * - Single demand-driven delta-time damped rAF loop (60/120/240Hz consistent, 0% CPU when idle)
  *
  * @module blorp
  * @license MIT
@@ -13,56 +31,73 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 const XLINK_NS = 'http://www.w3.org/1999/xlink';
 
 /**
- * Default configuration options for all Blorp liquid glass elements.
- * Tuned for crystal-clear barrel lensing, pronounced prismatic dispersion,
- * subtle inner dome curvature, and crisp caustic edge highlights.
+ * Default configuration options tuned for authentic Apple Liquid Glass:
+ * clear crystal interior, sculpted curved meniscus rim bending, delicate prism
+ * dispersion along curved corners, rich backdrop saturation, and dual-arc rim glints.
  *
  * @typedef {Object} BlorpOptions
- * @property {number} [refraction=0.6] Intensity of background optical warping (0 to 2).
+ * @property {number} [refraction=0.85] Intensity of curved glass edge warping (0 to 2).
  * @property {'lensing'|'liquid'|'ripple'} [refractionPattern='lensing'] Optical distortion geometry.
- * @property {number} [chromaticDispersion=2.0] RGB prismatic color separation strength (0 to 2).
+ * @property {number} [chromaticDispersion=1.25] Prismatic spectral edge dispersion strength (0 to 2).
  * @property {number} [dispersion] Alias for `chromaticDispersion`.
- * @property {number} [blur=2] Underlying backdrop blur depth in CSS pixels.
- * @property {number} [bezelWidth=8] Thickness of the curved glossy glass rim in CSS pixels.
- * @property {number} [specularIntensity=0.9] Glossy rim catchlight intensity (0 to 1).
- * @property {number} [causticStrength=0.85] Optical caustic concentration along curved edges (0 to 1).
- * @property {number} [curvature=24] Corner roundness (`border-radius`) in CSS pixels (use `999` for pills).
+ * @property {number} [blur=1.5] Underlying uniform backdrop blur depth in CSS pixels.
+ * @property {number} [bezelWidth=10] Thickness of the curved glossy meniscus rim in CSS pixels.
+ * @property {number} [specularIntensity=0.92] Dual-arc rim catchlight intensity (0 to 1).
+ * @property {number} [causticStrength=0.88] Focused caustic counter-glow intensity along curved edges (0 to 1).
+ * @property {number} [curvature=28] Corner roundness (`border-radius`) in CSS pixels (use `999` for pills).
  * @property {number} [borderRadius] Alias for `curvature`.
- * @property {string} [tint='rgba(255, 255, 255, 0.12)'] CSS color overlay tint.
- * @property {number} [fresnel=0.78] Glancing-angle surface reflectance & dome sheen (0 to 1).
- * @property {boolean} [interactive=true] Enables hover optical swell and pointer-tracking Fresnel highlights.
- * @property {number} [domeCurve=0.7] Center-to-edge barrel dome magnification warp (0 to 2).
- * @property {number} [saturation=1.3] Backdrop color saturation multiplier.
- * @property {number} [brightness=1.03] Backdrop brightness multiplier.
- * @property {number} [elevation=1.1] Ambient elevation & caustic bounce shadow depth (0 to 2.5).
+ * @property {string} [tint='rgba(255, 255, 255, 0.09)'] CSS color overlay tint.
+ * @property {number} [fresnel=0.72] Glancing-angle surface reflectance & dome sheen (0 to 1).
+ * @property {boolean} [interactive=true] Enables hover optical swell and pointer-tracking specular glints.
+ * @property {number} [domeCurve=0.28] Subtle center-to-edge crystal dome magnification (0 to 2).
+ * @property {number} [saturation=1.5] Backdrop color saturation multiplier.
+ * @property {number} [brightness=1.07] Backdrop brightness multiplier.
+ * @property {number} [elevation=1.15] Ambient elevation & caustic bounce shadow depth (0 to 2.5).
  * @property {number} [lightAngle=315] Specular/caustic light source angle in degrees (0 to 360).
  * @property {number} [liquidScale=1.0] Spatial frequency multiplier for `'liquid'` and `'ripple'` patterns.
  */
 
 /** @type {Readonly<BlorpOptions>} */
 export const BlorpDefaults = Object.freeze({
-  refraction: 0.6,
+  refraction: 0.85,
   refractionPattern: 'lensing',
-  chromaticDispersion: 2.0,
-  blur: 2,
-  bezelWidth: 8,
-  specularIntensity: 0.9,
-  causticStrength: 0.85,
-  curvature: 24,
-  tint: 'rgba(255, 255, 255, 0.12)',
-  fresnel: 0.78,
+  chromaticDispersion: 1.25,
+  blur: 1.5,
+  bezelWidth: 10,
+  specularIntensity: 0.92,
+  causticStrength: 0.88,
+  curvature: 28,
+  tint: 'rgba(255, 255, 255, 0.09)',
+  fresnel: 0.72,
   interactive: true,
-  domeCurve: 0.7,
-  saturation: 1.3,
-  brightness: 1.03,
-  elevation: 1.1,
+  domeCurve: 0.28,
+  saturation: 1.5,
+  brightness: 1.07,
+  elevation: 1.15,
   lightAngle: 315,
   liquidScale: 1.0
 });
 
+const VOID_TAG_RE = /^(AREA|BASE|BR|COL|EMBED|HR|IMG|INPUT|LINK|META|PARAM|SOURCE|TRACK|WBR)$/i;
+const MAP_CACHE_LIMIT = 48;
+
 const instanceRegistry = new WeakMap();
+const sharedMapCache = new Map();
 let globalCounter = 0;
 let baseStyleInjected = false;
+let scratchCanvas = null;
+let scratchCtx = null;
+
+// Detect CPU endianness once for fast Uint32Array RGBA packing
+const IS_LITTLE_ENDIAN = (() => {
+  const buf = new ArrayBuffer(4);
+  new Uint32Array(buf)[0] = 0x0a0b0c0d;
+  return new Uint8Array(buf)[0] === 0x0d;
+})();
+
+const PREFERS_REDUCED_MOTION = HAS_DOM && typeof window.matchMedia === 'function'
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null;
 
 /**
  * Detects whether the current browser supports Chromium's SVG filter pipeline
@@ -94,17 +129,69 @@ const SUPPORTS_SVG_BACKDROP = HAS_DOM ? supportsLiquidRefraction() : false;
 
 function uid(prefix = 'blorp') {
   globalCounter += 1;
-  const rand = Math.random().toString(36).slice(2, 7);
-  return `${prefix}-${globalCounter}-${rand}`;
+  return `${prefix}-${globalCounter}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 function clamp(val, min, max) {
-  return Math.min(max, Math.max(min, val));
+  return val < min ? min : val > max ? max : val;
 }
 
-function smoothMax(a, b, k) {
-  if (k <= 0) return Math.max(a, b);
-  return 0.5 * (a + b + Math.hypot(a - b, k));
+function svgEl(tag, attrs) {
+  const node = document.createElementNS(SVG_NS, tag);
+  if (attrs) {
+    for (const k in attrs) {
+      node.setAttribute(k, String(attrs[k]));
+    }
+  }
+  return node;
+}
+
+function packRGBA(r, g) {
+  return IS_LITTLE_ENDIAN
+    ? (0xff800000 | (g << 8) | r) >>> 0
+    : ((r << 24) | (g << 16) | 0x000080ff) >>> 0;
+}
+
+function getScratchCanvas(mw, mh) {
+  if (!scratchCanvas) {
+    scratchCanvas = document.createElement('canvas');
+    scratchCtx = scratchCanvas.getContext('2d', { willReadFrequently: false });
+  }
+  if (scratchCanvas.width !== mw) scratchCanvas.width = mw;
+  if (scratchCanvas.height !== mh) scratchCanvas.height = mh;
+  return { canvas: scratchCanvas, ctx: scratchCtx };
+}
+
+function lruGet(key) {
+  const hit = sharedMapCache.get(key);
+  if (!hit) return null;
+  sharedMapCache.delete(key);
+  sharedMapCache.set(key, hit);
+  return hit;
+}
+
+function lruSet(key, val) {
+  if (sharedMapCache.has(key)) sharedMapCache.delete(key);
+  sharedMapCache.set(key, val);
+  if (sharedMapCache.size > MAP_CACHE_LIMIT) {
+    sharedMapCache.delete(sharedMapCache.keys().next().value);
+  }
+}
+
+/**
+ * Smooth spectral spread curve tuned for clearly visible prism fringes
+ * along curved rims without harsh triple-ghost text separation.
+ *
+ * @private
+ */
+function computeSpectralSpread(dispersion) {
+  if (dispersion <= 0.02) return 0;
+  return dispersion * 0.095;
+}
+
+function shouldUseSpectralPass(opts) {
+  // Collapse 3-pass dispersion → 1 pass when dispersion is negligible OR heavy blur dissolves fringes
+  return opts.chromaticDispersion > 0.05 && opts.blur < 12;
 }
 
 function injectBaseStyles() {
@@ -173,133 +260,296 @@ function normalizeOptions(raw = {}) {
 }
 
 /**
- * Generates an sRGB PNG displacement map from a C∞ smooth rounded-rectangle SDF
- * and Snell's law inward refraction vectors.
- * Neutral (0 displacement) is encoded at RGB(128, 128, 128).
+ * Evaluates a smooth rounded-rectangle SDF and its exact analytical normal
+ * in the first quadrant (`ax >= 0`, `ay >= 0`), smoothly blending across the
+ * corner-center transition to eliminate any normal discontinuity.
+ *
+ * @private
+ */
+function evalSmoothRoundedRect(ax, ay, hx, hy, radius, k, out) {
+  const qx = ax - hx;
+  const qy = ay - hy;
+
+  const ox = qx > 0 ? qx : 0;
+  const oy = qy > 0 ? qy : 0;
+  const oLen = Math.hypot(ox, oy);
+
+  const diff = qx - qy;
+  const hyp = Math.hypot(diff, k);
+  const inside = 0.5 * (qx + qy + hyp);
+  const wx = 0.5 * (1 + diff / hyp);
+  const wy = 1 - wx;
+
+  out.sd = oLen + (inside < 0 ? inside : 0) - radius;
+
+  if (oLen > 0) {
+    const t = Math.min(1, oLen / (radius > 0 ? radius * 0.35 + 1 : 2));
+    const tx = ox / oLen;
+    const ty = oy / oLen;
+    const nx = wx + (tx - wx) * t;
+    const ny = wy + (ty - wy) * t;
+    const nLen = Math.hypot(nx, ny) || 1;
+    out.nx = nx / nLen;
+    out.ny = ny / nLen;
+  } else {
+    const gLen = Math.hypot(wx, wy) || 1;
+    out.nx = wx / gLen;
+    out.ny = wy / gLen;
+  }
+}
+
+/**
+ * C2 quartic Apple-style liquid glass meniscus curve.
+ * Steep, juicy lens wrap right at the curved lip (u → 1), relaxing seamlessly to
+ * zero slope across the flat crystal reading zone (u → 0) with zero seam.
+ *
+ * @private
+ */
+function meniscusProfile(tRim) {
+  const u = 1 - tRim;
+  const u2 = u * u;
+  return u2 * u * (0.55 + 0.45 * u);
+}
+
+// Fast deterministic hash + quintic C2 value noise for baked 'liquid' mode
+function hash2(ix, iy, seed) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+  n = (n ^ (n >>> 13)) | 0;
+  n = Math.imul(n, 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) * 2.3283064365386963e-10;
+}
+
+function valueNoise2D(x, y, seed) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const u = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+  const v = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+
+  const a = hash2(ix, iy, seed);
+  const b = hash2(ix + 1, iy, seed);
+  const c = hash2(ix, iy + 1, seed);
+  const d = hash2(ix + 1, iy + 1, seed);
+
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+
+function fbm2(x, y, seedA, seedB) {
+  const n1 = valueNoise2D(x, y, seedA) - 0.5;
+  const n2 = valueNoise2D(x * 2.02 + 11.7, y * 2.02 - 4.3, seedB) - 0.5;
+  return n1 * 1.52 + n2 * 0.54;
+}
+
+/**
+ * Generates an sRGB PNG displacement map using an analytical C∞ rounded-rectangle SDF
+ * and C2 quartic meniscus lip curvature.
+ * Exploits 4-way mirror symmetry for `'lensing'` and bakes C2 organic fluid waves
+ * directly for `'liquid'`.
  *
  * @private
  */
 function buildDisplacementMap(width, height, opts, pointerState) {
-  const MAX_DIM = 300;
-  const aspectScale = Math.min(1, MAX_DIM / Math.max(width, height, 1));
+  const isSymmetric = opts.refractionPattern === 'lensing';
+  const isLiquid = opts.refractionPattern === 'liquid';
+  const isRipple = opts.refractionPattern === 'ripple';
+
+  // Smooth C∞ fields interpolate identically under GPU bilinear sampling
+  const maxDim = isSymmetric ? 168 : 188;
+  const aspectScale = Math.min(1, maxDim / Math.max(width, height, 1));
   const mw = Math.max(24, Math.round(width * aspectScale));
   const mh = Math.max(24, Math.round(height * aspectScale));
 
-  const canvas = document.createElement('canvas');
-  canvas.width = mw;
-  canvas.height = mh;
-  const ctx = canvas.getContext('2d');
+  const { canvas, ctx } = getScratchCanvas(mw, mh);
   const imgData = ctx.createImageData(mw, mh);
-  const data = imgData.data;
+  const u32 = new Uint32Array(imgData.data.buffer);
+  const totalPixels = mw * mh;
+  const vecX = new Float32Array(totalPixels);
+  const vecY = new Float32Array(totalPixels);
 
   const minDimCss = Math.min(width, height);
   const radiusCss = Math.min(opts.curvature, width * 0.5, height * 0.5);
 
-  const bezelZoneCss = Math.max(opts.bezelWidth * 3.4, Math.min(minDimCss * 0.34, 62));
-  const rimPeakCss = opts.refraction * (14 + opts.bezelWidth * 2.7);
-  const domePeakCss = opts.refraction * opts.domeCurve * Math.min(minDimCss * 0.17, 26);
+  // Tight, sculpted bezel zone matching physical thick-edge Apple Liquid Glass slabs
+  const bezelZoneCss = clamp(opts.bezelWidth * 2.9, 14, Math.min(minDimCss * 0.44, 52));
+  const invBezel = 1 / Math.max(1, bezelZoneCss);
+  const rimPeakCss = opts.refraction * (16 + opts.bezelWidth * 2.35);
+  const domePeakCss = opts.refraction * opts.domeCurve * Math.min(minDimCss * 0.14, 18);
 
-  const maxAllowedCss = Math.max(2, minDimCss * 0.44);
+  const maxAllowedCss = Math.max(2, minDimCss * 0.42);
   const totalStrength = Math.min(maxAllowedCss, rimPeakCss + domePeakCss);
 
-  // Account for hover swell (+12%) & max blue-channel dispersion spread when clamping bounds
-  const safetyMult = 1.14 * (1 + opts.chromaticDispersion * 0.14);
-
-  const vecX = new Float32Array(mw * mh);
-  const vecY = new Float32Array(mw * mh);
+  // Account for hover swell (+10%) & max blue-channel spectral spread
+  const maxSpread = computeSpectralSpread(opts.chromaticDispersion);
+  const safetyMult = 1.12 * (1 + maxSpread);
+  const invSafety = 1 / safetyMult;
 
   const halfW = width * 0.5;
   const halfH = height * 0.5;
+  const invHalfW = 1 / Math.max(1, halfW);
+  const invHalfH = 1 / Math.max(1, halfH);
   const hx = Math.max(0, halfW - radiusCss);
   const hy = Math.max(0, halfH - radiusCss);
   const smoothK = Math.max(4, minDimCss * 0.06);
 
-  const evalSDF = (px, py) => {
-    const qx = Math.abs(px) - hx;
-    const qy = Math.abs(py) - hy;
-    const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
-    const inside = Math.min(smoothMax(qx, qy, smoothK), 0);
-    return outside + inside - radiusCss;
-  };
+  const liquidFreq = 0.013 * opts.liquidScale;
+  const liquidAmp = opts.refraction * (8.5 + opts.bezelWidth * 0.9);
 
-  const eps = 0.75;
   const rippleCx = pointerState.active ? pointerState.x * halfW * 0.55 : 0;
   const rippleCy = pointerState.active ? pointerState.y * halfH * 0.55 : 0;
+  const rippleFreq = 0.14 * opts.liquidScale * (140 / Math.max(80, minDimCss));
+  const invRippleDecay = 1 / Math.max(1, minDimCss * 0.85);
+  const rippleAmp = opts.refraction * 9;
+
+  const sdfOut = { sd: 0, nx: 0, ny: 0 };
   let maxMag = 0.0001;
 
-  for (let y = 0; y < mh; y++) {
-    const py = ((y + 0.5) / mh) * height - halfH;
-    const yCss = py + halfH;
+  if (isSymmetric) {
+    const halfMw = (mw + 1) >> 1;
+    const halfMh = (mh + 1) >> 1;
 
-    for (let x = 0; x < mw; x++) {
-      const px = ((x + 0.5) / mw) * width - halfW;
-      const xCss = px + halfW;
-      const idx = y * mw + x;
+    for (let y = 0; y < halfMh; y++) {
+      const py = ((y + 0.5) / mh) * height - halfH;
+      const ay = Math.abs(py);
+      const sy = py < 0 ? -1 : 1;
+      const yCss = py + halfH;
+      const minDy = (0.5 - yCss) * invSafety;
+      const maxDy = (height - 0.5 - yCss) * invSafety;
+      const ey = py * invHalfH;
+      const rowTop = y * mw;
+      const rowBot = (mh - 1 - y) * mw;
 
-      const sd = evalSDF(px, py);
-      const distFromEdge = Math.max(0, -sd);
+      for (let x = 0; x < halfMw; x++) {
+        const px = ((x + 0.5) / mw) * width - halfW;
+        const ax = Math.abs(px);
+        const sx = px < 0 ? -1 : 1;
+        const xCss = px + halfW;
 
-      const gx = evalSDF(px + eps, py) - evalSDF(px - eps, py);
-      const gy = evalSDF(px, py + eps) - evalSDF(px, py - eps);
-      const gLen = Math.hypot(gx, gy) || 1;
-      const nx = gx / gLen;
-      const ny = gy / gLen;
+        evalSmoothRoundedRect(ax, ay, hx, hy, radiusCss, smoothK, sdfOut);
+        const distFromEdge = sdfOut.sd < 0 ? -sdfOut.sd : 0;
+        const tRim = clamp(distFromEdge * invBezel, 0, 1);
+        const rimFactor = meniscusProfile(tRim);
 
-      // Curved outer bezel refraction profile
-      const tRim = clamp(distFromEdge / Math.max(1, bezelZoneCss), 0, 1);
-      const rimFactor = Math.pow(1 - tRim, 2.35);
+        // Gentle radial cushion dome (keeps reading interior crisp & natural)
+        const ex = px * invHalfW;
+        const domeFactor = Math.hypot(ex, ey);
+        const d2 = domeFactor < 1 ? domeFactor * domeFactor : 1;
+        const domeMag = domePeakCss * domeFactor * (1 - 0.18 * d2);
+        const dnx = domeFactor > 0.0001 ? ex / domeFactor : 0;
+        const dny = domeFactor > 0.0001 ? ey / domeFactor : 0;
 
-      // Smooth elliptical dome barrel lensing across the lens interior
-      const ex = px / Math.max(1, halfW);
-      const ey = py / Math.max(1, halfH);
-      const domeFactor = Math.hypot(ex, ey);
-      const domeLen = domeFactor || 1;
-      const dnx = ex / domeLen;
-      const dny = ey / domeLen;
+        let dx = -(sdfOut.nx * sx * rimPeakCss * rimFactor) - dnx * domeMag;
+        let dy = -(sdfOut.ny * sy * rimPeakCss * rimFactor) - dny * domeMag;
 
-      let dx = -(nx * rimPeakCss * rimFactor) - (dnx * domePeakCss * Math.pow(domeFactor, 1.15));
-      let dy = -(ny * rimPeakCss * rimFactor) - (dny * domePeakCss * Math.pow(domeFactor, 1.15));
+        const mag = Math.hypot(dx, dy);
+        if (mag > totalStrength && totalStrength > 0) {
+          const s = totalStrength / mag;
+          dx *= s;
+          dy *= s;
+        }
 
-      if (opts.refractionPattern === 'ripple') {
-        const rx = px - rippleCx;
-        const ry = py - rippleCy;
-        const rDist = Math.hypot(rx, ry) || 1;
-        const freq = 0.14 * opts.liquidScale * (140 / Math.max(80, minDimCss));
-        const envelope = Math.exp(-rDist / (minDimCss * 0.85)) * (0.45 + 0.55 * (1 - tRim));
-        const wave = Math.sin(rDist * freq) * opts.refraction * 10 * envelope;
-        dx += (rx / rDist) * wave;
-        dy += (ry / rDist) * wave;
+        dx = clamp(dx, (0.5 - xCss) * invSafety, (width - 0.5 - xCss) * invSafety);
+        dy = clamp(dy, minDy, maxDy);
+
+        const absPeak = Math.max(Math.abs(dx), Math.abs(dy));
+        if (absPeak > maxMag) maxMag = absPeak;
+
+        const mx = mw - 1 - x;
+        const idxTL = rowTop + x;
+        vecX[idxTL] = dx;
+        vecY[idxTL] = dy;
+
+        if (mx !== x) {
+          const idxTR = rowTop + mx;
+          vecX[idxTR] = -dx;
+          vecY[idxTR] = dy;
+        }
+        if (rowBot !== rowTop) {
+          const idxBL = rowBot + x;
+          vecX[idxBL] = dx;
+          vecY[idxBL] = -dy;
+          if (mx !== x) {
+            const idxBR = rowBot + mx;
+            vecX[idxBR] = -dx;
+            vecY[idxBR] = -dy;
+          }
+        }
       }
+    }
+  } else {
+    for (let y = 0; y < mh; y++) {
+      const py = ((y + 0.5) / mh) * height - halfH;
+      const ay = Math.abs(py);
+      const sy = py < 0 ? -1 : 1;
+      const yCss = py + halfH;
+      const minDy = (0.5 - yCss) * invSafety;
+      const maxDy = (height - 0.5 - yCss) * invSafety;
+      const ey = py * invHalfH;
+      const row = y * mw;
 
-      const mag = Math.hypot(dx, dy);
-      if (mag > totalStrength && totalStrength > 0) {
-        const s = totalStrength / mag;
-        dx *= s;
-        dy *= s;
+      for (let x = 0; x < mw; x++) {
+        const px = ((x + 0.5) / mw) * width - halfW;
+        const ax = Math.abs(px);
+        const sx = px < 0 ? -1 : 1;
+        const xCss = px + halfW;
+        const idx = row + x;
+
+        evalSmoothRoundedRect(ax, ay, hx, hy, radiusCss, smoothK, sdfOut);
+        const distFromEdge = sdfOut.sd < 0 ? -sdfOut.sd : 0;
+        const tRim = clamp(distFromEdge * invBezel, 0, 1);
+        const rimFactor = meniscusProfile(tRim);
+
+        const ex = px * invHalfW;
+        const domeFactor = Math.hypot(ex, ey);
+        const d2 = domeFactor < 1 ? domeFactor * domeFactor : 1;
+        const domeMag = domePeakCss * domeFactor * (1 - 0.18 * d2);
+        const dnx = domeFactor > 0.0001 ? ex / domeFactor : 0;
+        const dny = domeFactor > 0.0001 ? ey / domeFactor : 0;
+
+        let dx = -(sdfOut.nx * sx * rimPeakCss * rimFactor) - dnx * domeMag;
+        let dy = -(sdfOut.ny * sy * rimPeakCss * rimFactor) - dny * domeMag;
+
+        if (isLiquid) {
+          const nu = xCss * liquidFreq;
+          const nv = yCss * liquidFreq * 1.16;
+          // Liquid ripples flow strongest near the curved glass bezel while staying calm in the center
+          const env = 0.28 + 0.72 * (1 - tRim);
+          dx += fbm2(nu, nv, 7, 19) * liquidAmp * env;
+          dy += fbm2(nu + 5.2, nv + 1.3, 31, 43) * liquidAmp * env;
+        } else if (isRipple) {
+          const rx = px - rippleCx;
+          const ry = py - rippleCy;
+          const rDist = Math.hypot(rx, ry) || 1;
+          const envelope = Math.exp(-rDist * invRippleDecay) * (0.4 + 0.6 * (1 - tRim));
+          const wave = Math.sin(rDist * rippleFreq) * rippleAmp * envelope;
+          dx += (rx / rDist) * wave;
+          dy += (ry / rDist) * wave;
+        }
+
+        const mag = Math.hypot(dx, dy);
+        if (mag > totalStrength && totalStrength > 0) {
+          const s = totalStrength / mag;
+          dx *= s;
+          dy *= s;
+        }
+
+        dx = clamp(dx, (0.5 - xCss) * invSafety, (width - 0.5 - xCss) * invSafety);
+        dy = clamp(dy, minDy, maxDy);
+
+        vecX[idx] = dx;
+        vecY[idx] = dy;
+
+        const absPeak = Math.max(Math.abs(dx), Math.abs(dy));
+        if (absPeak > maxMag) maxMag = absPeak;
       }
-
-      // Guarantee displaced sampling coordinate remains inside [0.5, W - 0.5] x [0.5, H - 0.5]
-      const minDx = (0.5 - xCss) / safetyMult;
-      const maxDx = (width - 0.5 - xCss) / safetyMult;
-      const minDy = (0.5 - yCss) / safetyMult;
-      const maxDy = (height - 0.5 - yCss) / safetyMult;
-      dx = clamp(dx, minDx, maxDx);
-      dy = clamp(dy, minDy, maxDy);
-
-      vecX[idx] = dx;
-      vecY[idx] = dy;
-
-      const absPeak = Math.max(Math.abs(dx), Math.abs(dy));
-      if (absPeak > maxMag) maxMag = absPeak;
     }
   }
 
-  for (let i = 0; i < mw * mh; i++) {
-    const p = i * 4;
-    data[p] = clamp(Math.round(128 + (vecX[i] / maxMag) * 127), 1, 255);
-    data[p + 1] = clamp(Math.round(128 + (vecY[i] / maxMag) * 127), 1, 255);
-    data[p + 2] = 128;
-    data[p + 3] = 255;
+  const invMax = 127 / maxMag;
+  for (let i = 0; i < totalPixels; i++) {
+    const r = clamp((128 + vecX[i] * invMax + 0.5) | 0, 1, 255);
+    const g = clamp((128 + vecY[i] * invMax + 0.5) | 0, 1, 255);
+    u32[i] = packRGBA(r, g);
   }
 
   ctx.putImageData(imgData, 0, 0);
@@ -310,111 +560,253 @@ function buildDisplacementMap(width, height, opts, pointerState) {
 }
 
 /**
- * Generates vector SVG highlights: outer specular rim, recessed dark glass groove,
- * concentrated inner caustic ring, chromatic edge hint, and Fresnel dome sheen.
+ * Persistent vector Apple Liquid Glass rim lighting & caustics overlay.
+ * Layers:
+ * 1. Gliding top-surface Fresnel dome sheen (follows damped pointer smoothly)
+ * 2. Top-to-bottom subtle wet-glass specular sheen
+ * 3. Subtle diagonal prismatic corner kiss (cyan/rose light leak only at bent corners)
+ * 4. Recessed inner dark glass-thickness hairline for crisp 3D depth on light & dark backdrops
+ * 5. Dual-arc bright caustic counter-glow (soft bloom + tight crisp core, zero blur filter)
+ * 6. Razor-sharp directional outer specular rim fading transparently along side midpoints
  *
  * @private
  */
-function buildCausticsSVG(width, height, opts, pointerState) {
-  const rOuter = Math.min(opts.curvature, width * 0.5, height * 0.5);
-  const bw = clamp(opts.bezelWidth, 0, Math.min(width, height) * 0.25);
+class CausticsOverlay {
+  constructor(container) {
+    this.container = container;
+    this.svg = null;
+    this.structKey = '';
+    this.outerGrad = null;
+    this.causticGrad = null;
+    this.prismGrad = null;
+    this.fresnelGrad = null;
+    this.depthGrad = null;
+  }
 
-  const angleOffset = pointerState.active ? pointerState.x * 26 : 0;
-  const rad = ((opts.lightAngle + angleOffset) * Math.PI) / 180;
-  const lx = Math.cos(rad);
-  const ly = Math.sin(rad);
+  _build(width, height, opts) {
+    const rOuter = Math.min(opts.curvature, width * 0.5, height * 0.5);
+    const bw = clamp(opts.bezelWidth, 0, Math.min(width, height) * 0.25);
 
-  const x1 = `${(50 + lx * 50).toFixed(1)}%`;
-  const y1 = `${(50 + ly * 50).toFixed(1)}%`;
-  const x2 = `${(50 - lx * 50).toFixed(1)}%`;
-  const y2 = `${(50 - ly * 50).toFixed(1)}%`;
+    const spec = opts.specularIntensity;
+    const caust = opts.causticStrength;
+    const fres = opts.fresnel;
+    const disp = opts.chromaticDispersion;
 
-  const spec = opts.specularIntensity;
-  const caust = opts.causticStrength;
-  const fres = opts.fresnel;
-  const disp = opts.chromaticDispersion;
+    const grooveInset = Math.max(1.4, bw * 0.22);
+    const causticInset = Math.max(2.0, bw * 0.42);
+    const rGroove = Math.max(0, rOuter - grooveInset);
+    const rCaustic = Math.max(0, rOuter - causticInset);
+    const prismAlpha = clamp(disp * caust * 0.24, 0, 0.34);
 
-  const outerId = uid('rim-out');
-  const grooveId = uid('rim-grv');
-  const innerCausticId = uid('rim-cau');
-  const fresnelId = uid('fresnel');
-  const glowFilterId = uid('cau-glow');
+    const outerId = uid('lg-out');
+    const causticId = uid('lg-cau');
+    const depthId = uid('lg-dep');
+    const prismId = uid('lg-pri');
+    const fresnelId = uid('lg-fre');
+    const domeTopId = uid('lg-top');
 
-  const grooveInset = Math.max(1.5, bw * 0.42);
-  const causticInset = Math.max(2.5, bw * 0.92);
-  const rGroove = Math.max(0, rOuter - grooveInset);
-  const rCaustic = Math.max(0, rOuter - causticInset);
+    const svg = svgEl('svg', {
+      viewBox: `0 0 ${width} ${height}`,
+      width: '100%',
+      height: '100%',
+      preserveAspectRatio: 'none'
+    });
+    svg.style.cssText = 'display:block;overflow:visible;';
 
-  const sheenCx = (50 + lx * 26 + (pointerState.active ? pointerState.x * 16 : 0)).toFixed(1);
-  const sheenCy = (22 + ly * 18 + (pointerState.active ? pointerState.y * 14 : 0)).toFixed(1);
+    const defs = svgEl('defs');
 
-  const prismAlpha = clamp(disp * caust * 0.14, 0, 0.28);
+    const makeLinear = (id, stops, extra) => {
+      const g = svgEl('linearGradient', { id, ...extra });
+      for (let i = 0; i < stops.length; i++) g.appendChild(svgEl('stop', stops[i]));
+      defs.appendChild(g);
+      return g;
+    };
 
-  return `
-    <svg viewBox="0 0 ${width} ${height}" width="100%" height="100%" preserveAspectRatio="none" xmlns="${SVG_NS}" style="display:block;overflow:visible;">
-      <defs>
-        <linearGradient id="${outerId}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="${(0.95 * spec).toFixed(3)}" />
-          <stop offset="28%" stop-color="#ffffff" stop-opacity="${(0.32 * spec).toFixed(3)}" />
-          <stop offset="52%" stop-color="#ffffff" stop-opacity="${(0.14 * spec).toFixed(3)}" />
-          <stop offset="78%" stop-color="#ffffff" stop-opacity="${(0.35 * spec).toFixed(3)}" />
-          <stop offset="100%" stop-color="#ffffff" stop-opacity="${(0.75 * spec).toFixed(3)}" />
-        </linearGradient>
+    // Signature Apple dual-arc rim: razor bright at diagonal corners, melts away on flat sides
+    this.outerGrad = makeLinear(outerId, [
+      { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': (0.98 * spec).toFixed(3) },
+      { offset: '18%', 'stop-color': '#ffffff', 'stop-opacity': (0.48 * spec).toFixed(3) },
+      { offset: '44%', 'stop-color': '#ffffff', 'stop-opacity': (0.04 * spec).toFixed(3) },
+      { offset: '60%', 'stop-color': '#ffffff', 'stop-opacity': (0.06 * spec).toFixed(3) },
+      { offset: '84%', 'stop-color': '#ffffff', 'stop-opacity': (0.44 * spec).toFixed(3) },
+      { offset: '100%', 'stop-color': '#fffbf2', 'stop-opacity': (0.92 * spec).toFixed(3) }
+    ]);
 
-        <linearGradient id="${grooveId}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
-          <stop offset="0%" stop-color="#0f172a" stop-opacity="${(0.16 * spec).toFixed(3)}" />
-          <stop offset="50%" stop-color="#0f172a" stop-opacity="${(0.06 * spec).toFixed(3)}" />
-          <stop offset="100%" stop-color="#0f172a" stop-opacity="${(0.22 * spec).toFixed(3)}" />
-        </linearGradient>
+    // Focused inner caustic counter-glow
+    this.causticGrad = makeLinear(causticId, [
+      { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': (0.58 * caust).toFixed(3) },
+      { offset: '26%', 'stop-color': '#ffffff', 'stop-opacity': (0.04 * caust).toFixed(3) },
+      { offset: '68%', 'stop-color': '#ffffff', 'stop-opacity': (0.04 * caust).toFixed(3) },
+      { offset: '100%', 'stop-color': '#fff6e0', 'stop-opacity': (0.72 * caust).toFixed(3) }
+    ]);
 
-        <linearGradient id="${innerCausticId}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="${(0.88 * caust).toFixed(3)}" />
-          <stop offset="38%" stop-color="#ffffff" stop-opacity="${(0.18 * caust).toFixed(3)}" />
-          <stop offset="68%" stop-color="#ffffff" stop-opacity="${(0.26 * caust).toFixed(3)}" />
-          <stop offset="100%" stop-color="#fff8e8" stop-opacity="${(0.95 * caust).toFixed(3)}" />
-        </linearGradient>
+    // Subtle glass-thickness inner bevel shadow
+    this.depthGrad = makeLinear(depthId, [
+      { offset: '0%', 'stop-color': '#0f172a', 'stop-opacity': (0.08 * spec).toFixed(3) },
+      { offset: '45%', 'stop-color': '#0f172a', 'stop-opacity': (0.02 * spec).toFixed(3) },
+      { offset: '100%', 'stop-color': '#0f172a', 'stop-opacity': (0.14 * spec).toFixed(3) }
+    ]);
 
-        <radialGradient id="${fresnelId}" cx="${sheenCx}%" cy="${sheenCy}%" r="68%">
-          <stop offset="0%" stop-color="#ffffff" stop-opacity="${(0.42 * fres).toFixed(3)}" />
-          <stop offset="36%" stop-color="#ffffff" stop-opacity="${(0.14 * fres).toFixed(3)}" />
-          <stop offset="75%" stop-color="#ffffff" stop-opacity="0" />
-        </radialGradient>
+    // Delicate diagonal corner prism kiss (transparent in the middle!)
+    this.prismGrad = makeLinear(prismId, [
+      { offset: '0%', 'stop-color': '#7dd3fc', 'stop-opacity': prismAlpha.toFixed(3) },
+      { offset: '22%', 'stop-color': '#c4b5fd', 'stop-opacity': (prismAlpha * 0.45).toFixed(3) },
+      { offset: '48%', 'stop-color': '#ffffff', 'stop-opacity': '0' },
+      { offset: '76%', 'stop-color': '#fda4af', 'stop-opacity': (prismAlpha * 0.42).toFixed(3) },
+      { offset: '100%', 'stop-color': '#fde68a', 'stop-opacity': (prismAlpha * 0.85).toFixed(3) }
+    ]);
 
-        <filter id="${glowFilterId}" x="-15%" y="-15%" width="130%" height="130%">
-          <feGaussianBlur stdDeviation="${Math.max(0.8, bw * 0.22).toFixed(2)}" />
-        </filter>
-      </defs>
+    // Gliding top Fresnel dome reflection
+    this.fresnelGrad = svgEl('radialGradient', { id: fresnelId, r: '62%' });
+    this.fresnelGrad.append(
+      svgEl('stop', { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': (0.30 * fres).toFixed(3) }),
+      svgEl('stop', { offset: '34%', 'stop-color': '#ffffff', 'stop-opacity': (0.08 * fres).toFixed(3) }),
+      svgEl('stop', { offset: '72%', 'stop-color': '#ffffff', 'stop-opacity': '0' })
+    );
+    defs.appendChild(this.fresnelGrad);
 
-      ${fres > 0.01 ? `<rect x="0.5" y="0.5" width="${Math.max(0, width - 1)}" height="${Math.max(0, height - 1)}" rx="${rOuter}" ry="${rOuter}" fill="url(#${fresnelId})" />` : ''}
+    // Subtle vertical crown sheen (makes the slab read as thick convex glass)
+    makeLinear(domeTopId, [
+      { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': (0.16 * fres).toFixed(3) },
+      { offset: '28%', 'stop-color': '#ffffff', 'stop-opacity': (0.02 * fres).toFixed(3) },
+      { offset: '82%', 'stop-color': '#0f172a', 'stop-opacity': '0' },
+      { offset: '100%', 'stop-color': '#0f172a', 'stop-opacity': (0.05 * fres).toFixed(3) }
+    ], { x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
 
-      ${prismAlpha > 0.01 && bw > 1 && width > causticInset * 2 && height > causticInset * 2 ? `
-        <rect x="${causticInset - 0.8}" y="${causticInset - 0.8}" width="${Math.max(0, width - (causticInset - 0.8) * 2)}" height="${Math.max(0, height - (causticInset - 0.8) * 2)}"
-              rx="${rCaustic}" ry="${rCaustic}" fill="none" stroke="rgba(64, 210, 255, ${prismAlpha.toFixed(3)})" stroke-width="${Math.max(1, bw * 0.24)}" />
-        <rect x="${causticInset + 0.8}" y="${causticInset + 0.8}" width="${Math.max(0, width - (causticInset + 0.8) * 2)}" height="${Math.max(0, height - (causticInset + 0.8) * 2)}"
-              rx="${rCaustic}" ry="${rCaustic}" fill="none" stroke="rgba(255, 110, 145, ${(prismAlpha * 0.85).toFixed(3)})" stroke-width="${Math.max(1, bw * 0.22)}" />
-      ` : ''}
+    svg.appendChild(defs);
 
-      ${bw > 1.5 && spec > 0.05 && width > grooveInset * 2 && height > grooveInset * 2 ? `
-        <rect x="${grooveInset}" y="${grooveInset}" width="${Math.max(0, width - grooveInset * 2)}" height="${Math.max(0, height - grooveInset * 2)}"
-              rx="${rGroove}" ry="${rGroove}" fill="none" stroke="url(#${grooveId})" stroke-width="${Math.max(1, bw * 0.36)}" />
-      ` : ''}
+    const canDrawGroove = width > grooveInset * 2 && height > grooveInset * 2;
+    const canDrawCaustic = width > causticInset * 2 && height > causticInset * 2;
 
-      ${caust > 0.02 && width > causticInset * 2 && height > causticInset * 2 ? `
-        <rect x="${causticInset}" y="${causticInset}" width="${Math.max(0, width - causticInset * 2)}" height="${Math.max(0, height - causticInset * 2)}"
-              rx="${rCaustic}" ry="${rCaustic}" fill="none" stroke="url(#${innerCausticId})" stroke-width="${Math.max(1, bw * 0.32)}" filter="url(#${glowFilterId})" />
-      ` : ''}
+    if (fres > 0.01) {
+      svg.appendChild(svgEl('rect', {
+        x: '0.5', y: '0.5',
+        width: Math.max(0, width - 1), height: Math.max(0, height - 1),
+        rx: rOuter, ry: rOuter,
+        fill: `url(#${domeTopId})`
+      }));
+      svg.appendChild(svgEl('rect', {
+        x: '0.5', y: '0.5',
+        width: Math.max(0, width - 1), height: Math.max(0, height - 1),
+        rx: rOuter, ry: rOuter,
+        fill: `url(#${fresnelId})`
+      }));
+    }
 
-      ${spec > 0.02 ? `
-        <rect x="0.75" y="0.75" width="${Math.max(0, width - 1.5)}" height="${Math.max(0, height - 1.5)}"
-              rx="${Math.max(0, rOuter - 0.75)}" ry="${Math.max(0, rOuter - 0.75)}" fill="none" stroke="url(#${outerId})" stroke-width="1.5" />
-      ` : ''}
-    </svg>
-  `;
+    if (prismAlpha > 0.01 && bw > 1 && canDrawCaustic) {
+      svg.appendChild(svgEl('rect', {
+        x: causticInset, y: causticInset,
+        width: Math.max(0, width - causticInset * 2),
+        height: Math.max(0, height - causticInset * 2),
+        rx: rCaustic, ry: rCaustic,
+        fill: 'none',
+        stroke: `url(#${prismId})`,
+        'stroke-opacity': '0.9',
+        'stroke-width': Math.max(1.2, bw * 0.24)
+      }));
+    }
+
+    if (bw > 1.5 && spec > 0.05 && canDrawGroove) {
+      svg.appendChild(svgEl('rect', {
+        x: grooveInset, y: grooveInset,
+        width: Math.max(0, width - grooveInset * 2),
+        height: Math.max(0, height - grooveInset * 2),
+        rx: rGroove, ry: rGroove,
+        fill: 'none',
+        stroke: `url(#${depthId})`,
+        'stroke-width': '1.2'
+      }));
+    }
+
+    // Dual-stroke vector caustic halo (zero SVG <feGaussianBlur> cost!)
+    if (caust > 0.02 && canDrawCaustic) {
+      svg.appendChild(svgEl('rect', {
+        x: causticInset, y: causticInset,
+        width: Math.max(0, width - causticInset * 2),
+        height: Math.max(0, height - causticInset * 2),
+        rx: rCaustic, ry: rCaustic,
+        fill: 'none',
+        stroke: `url(#${causticId})`,
+        'stroke-opacity': '0.26',
+        'stroke-width': Math.max(3.2, bw * 0.72)
+      }));
+      svg.appendChild(svgEl('rect', {
+        x: causticInset, y: causticInset,
+        width: Math.max(0, width - causticInset * 2),
+        height: Math.max(0, height - causticInset * 2),
+        rx: rCaustic, ry: rCaustic,
+        fill: 'none',
+        stroke: `url(#${causticId})`,
+        'stroke-opacity': '0.78',
+        'stroke-width': '1.15'
+      }));
+    }
+
+    // Crisp outer razor specular rim
+    if (spec > 0.02) {
+      svg.appendChild(svgEl('rect', {
+        x: '0.65', y: '0.65',
+        width: Math.max(0, width - 1.3),
+        height: Math.max(0, height - 1.3),
+        rx: Math.max(0, rOuter - 0.65), ry: Math.max(0, rOuter - 0.65),
+        fill: 'none',
+        stroke: `url(#${outerId})`,
+        'stroke-width': '1.3'
+      }));
+    }
+
+    this.svg = svg;
+    this.container.replaceChildren(svg);
+  }
+
+  update(width, height, opts, smoothPointer) {
+    if (width < 2 || height < 2) return;
+    const key = `${width}x${height}:${opts.curvature}:${opts.bezelWidth}:${opts.specularIntensity}:${opts.causticStrength}:${opts.fresnel}:${opts.chromaticDispersion}`;
+    if (key !== this.structKey || !this.svg) {
+      this.structKey = key;
+      this._build(width, height, opts);
+    }
+
+    const angleOffset = smoothPointer.x * 24;
+    const rad = ((opts.lightAngle + angleOffset) * Math.PI) / 180;
+    const lx = Math.cos(rad);
+    const ly = Math.sin(rad);
+
+    const x1 = `${(50 + lx * 50).toFixed(1)}%`;
+    const y1 = `${(50 + ly * 50).toFixed(1)}%`;
+    const x2 = `${(50 - lx * 50).toFixed(1)}%`;
+    const y2 = `${(50 - ly * 50).toFixed(1)}%`;
+
+    this.outerGrad.setAttribute('x1', x1);
+    this.outerGrad.setAttribute('y1', y1);
+    this.outerGrad.setAttribute('x2', x2);
+    this.outerGrad.setAttribute('y2', y2);
+
+    this.causticGrad.setAttribute('x1', x1);
+    this.causticGrad.setAttribute('y1', y1);
+    this.causticGrad.setAttribute('x2', x2);
+    this.causticGrad.setAttribute('y2', y2);
+
+    this.depthGrad.setAttribute('x1', x1);
+    this.depthGrad.setAttribute('y1', y1);
+    this.depthGrad.setAttribute('x2', x2);
+    this.depthGrad.setAttribute('y2', y2);
+
+    this.prismGrad.setAttribute('x1', x1);
+    this.prismGrad.setAttribute('y1', y1);
+    this.prismGrad.setAttribute('x2', x2);
+    this.prismGrad.setAttribute('y2', y2);
+
+    const sheenCx = `${(50 + lx * 24 + smoothPointer.x * 22).toFixed(1)}%`;
+    const sheenCy = `${(20 + ly * 16 + smoothPointer.y * 18).toFixed(1)}%`;
+    this.fresnelGrad.setAttribute('cx', sheenCx);
+    this.fresnelGrad.setAttribute('cy', sheenCy);
+  }
 }
 
 /**
- * Internal controller binding SVG optical filters, displacement maps,
- * caustic layers, resize tracking, and pointer physics to a DOM Element.
+ * Internal controller binding padded uniform backdrop blur, lean SVG optical filters,
+ * cached displacement maps, persistent vector caustics, and damped pointer physics.
  *
  * @private
  */
@@ -423,14 +815,25 @@ class BlorpInstance {
     this.el = element;
     this.options = normalizeOptions(options);
     this.filterId = uid('blorp-filter');
-    this.pointer = { x: 0, y: 0, active: false };
+
+    this.pointerTarget = { x: 0, y: 0, active: false };
+    this.pointerSmooth = { x: 0, y: 0 };
+    this.hoverTarget = 0;
     this.hoverBoost = 0;
+
+    this.cachedWidth = 0;
+    this.cachedHeight = 0;
+    this.cachedRect = null;
+    this.dirtyRefresh = false;
+    this.dirtyForceMap = false;
     this.destroyed = false;
     this.rafId = 0;
-    this._hoverRaf = 0;
+    this.lastFrameTs = 0;
+
     this.mapCacheKey = '';
     this.cachedMap = null;
     this.dispNodes = {};
+    this.lastRippleMapKey = '';
 
     this.savedStyles = {
       position: element.style.position,
@@ -483,15 +886,18 @@ class BlorpInstance {
     this.el.style.isolation = 'isolate';
     this.el.style.background = 'transparent';
 
-    this.svgHost = document.createElementNS(SVG_NS, 'svg');
-    this.svgHost.setAttribute('aria-hidden', 'true');
-    this.svgHost.setAttribute('data-blorp-svg', this.filterId);
+    this.svgHost = svgEl('svg', {
+      'aria-hidden': 'true',
+      'data-blorp-svg': this.filterId
+    });
     this.svgHost.style.cssText =
       'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;opacity:0;';
-    this.defsEl = document.createElementNS(SVG_NS, 'defs');
+    this.defsEl = svgEl('defs');
     this.svgHost.appendChild(this.defsEl);
     this._syncSvgHostLocation();
 
+    // Exact inset:0 + border-radius:inherit so Chromium keeps crisp rounded corners while
+    // CSS blur() applied BEFORE url(#filter) blurs uniformly edge-to-edge.
     this.refractionLayer = document.createElement('span');
     this.refractionLayer.setAttribute('aria-hidden', 'true');
     this.refractionLayer.setAttribute('data-blorp-layer', 'refraction');
@@ -502,24 +908,44 @@ class BlorpInstance {
     this.tintLayer.setAttribute('aria-hidden', 'true');
     this.tintLayer.setAttribute('data-blorp-layer', 'tint');
     this.tintLayer.style.cssText =
-      'position:absolute;inset:0;pointer-events:none;z-index:-2;border-radius:inherit;transition:background 180ms ease;';
+      'position:absolute;inset:0;pointer-events:none;z-index:-2;border-radius:inherit;contain:strict;transition:background 180ms ease;';
 
     this.causticsLayer = document.createElement('span');
     this.causticsLayer.setAttribute('aria-hidden', 'true');
     this.causticsLayer.setAttribute('data-blorp-layer', 'caustics');
     this.causticsLayer.style.cssText =
-      'position:absolute;inset:0;pointer-events:none;z-index:-1;border-radius:inherit;';
+      'position:absolute;inset:0;pointer-events:none;z-index:-1;border-radius:inherit;contain:strict;';
 
+    this.caustics = new CausticsOverlay(this.causticsLayer);
     this._ensureOpticalLayers();
   }
 
+  _measure() {
+    const rect = this.el.getBoundingClientRect();
+    this.cachedRect = rect;
+    this.cachedWidth = Math.max(2, Math.round(rect.width));
+    this.cachedHeight = Math.max(2, Math.round(rect.height));
+  }
+
   _bindEvents() {
-    this._ro = new ResizeObserver(() => {
-      if (!this.destroyed) this._scheduleRefresh(false);
+    this._ro = new ResizeObserver((entries) => {
+      if (this.destroyed) return;
+      const entry = entries[0];
+      if (entry) {
+        const box = entry.borderBoxSize?.[0];
+        if (box) {
+          this.cachedWidth = Math.max(2, Math.round(box.inlineSize));
+          this.cachedHeight = Math.max(2, Math.round(box.blockSize));
+        } else {
+          this.cachedWidth = Math.max(2, Math.round(entry.contentRect.width));
+          this.cachedHeight = Math.max(2, Math.round(entry.contentRect.height));
+        }
+      }
+      this.cachedRect = null;
+      this._scheduleTick(true, false);
     });
     this._ro.observe(this.el);
 
-    // Protect glass layers if caller overwrites el.textContent or el.innerHTML
     this._mo = new MutationObserver(() => {
       if (!this.destroyed) this._ensureOpticalLayers();
     });
@@ -527,246 +953,235 @@ class BlorpInstance {
 
     this._onEnter = () => {
       if (!this.options.interactive || this.destroyed) return;
-      this.pointer.active = true;
-      this._animateHover(1);
+      this.cachedRect = this.el.getBoundingClientRect();
+      this.pointerTarget.active = true;
+      this.hoverTarget = 1;
+      this._scheduleTick(false, false);
     };
 
     this._onMove = (e) => {
       if (!this.options.interactive || this.destroyed) return;
-      const rect = this.el.getBoundingClientRect();
+      const rect = this.cachedRect || (this.cachedRect = this.el.getBoundingClientRect());
       if (rect.width <= 0 || rect.height <= 0) return;
-      this.pointer.x = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
-      this.pointer.y = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
-      this.pointer.active = true;
-      this._updateCausticsOnly(rect.width, rect.height);
-      if (this.options.refractionPattern === 'ripple') {
-        this._scheduleRefresh(false);
-      }
+      this.pointerTarget.x = clamp(((e.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+      this.pointerTarget.y = clamp(((e.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+      this.pointerTarget.active = true;
+      this._scheduleTick(false, false);
     };
 
     this._onLeave = () => {
       if (!this.options.interactive || this.destroyed) return;
-      this.pointer.active = false;
-      this.pointer.x = 0;
-      this.pointer.y = 0;
-      this._animateHover(0);
-      const rect = this.el.getBoundingClientRect();
-      this._updateCausticsOnly(rect.width, rect.height);
-      if (this.options.refractionPattern === 'ripple') {
-        this._scheduleRefresh(false);
-      }
+      this.pointerTarget.active = false;
+      this.pointerTarget.x = 0;
+      this.pointerTarget.y = 0;
+      this.hoverTarget = 0;
+      this.cachedRect = null;
+      this._scheduleTick(false, false);
     };
 
-    this.el.addEventListener('pointerenter', this._onEnter);
-    this.el.addEventListener('pointermove', this._onMove);
-    this.el.addEventListener('pointerleave', this._onLeave);
+    this.el.addEventListener('pointerenter', this._onEnter, { passive: true });
+    this.el.addEventListener('pointermove', this._onMove, { passive: true });
+    this.el.addEventListener('pointerleave', this._onLeave, { passive: true });
   }
 
-  _animateHover(target) {
-    cancelAnimationFrame(this._hoverRaf);
-    const step = () => {
-      if (this.destroyed) return;
-      this.hoverBoost += (target - this.hoverBoost) * 0.16;
-      this._applyLiveScaleAttributes();
-      if (Math.abs(target - this.hoverBoost) > 0.008) {
-        this._hoverRaf = requestAnimationFrame(step);
-      } else {
-        this.hoverBoost = target;
+  _scheduleTick(needsRefresh, forceMap) {
+    if (needsRefresh) this.dirtyRefresh = true;
+    if (forceMap) this.dirtyForceMap = true;
+    if (this.rafId || this.destroyed) return;
+    this.lastFrameTs = 0;
+    this.rafId = requestAnimationFrame((ts) => this._tick(ts));
+  }
+
+  _tick(ts) {
+    this.rafId = 0;
+    if (this.destroyed) return;
+
+    const dt = this.lastFrameTs ? Math.min(0.05, (ts - this.lastFrameTs) * 0.001) : 1 / 60;
+    this.lastFrameTs = ts;
+
+    const instant = Boolean(PREFERS_REDUCED_MOTION?.matches);
+    const hoverEase = instant ? 1 : 1 - Math.exp(-11.0 * dt);
+    const pointerEase = instant ? 1 : 1 - Math.exp(-13.5 * dt);
+
+    const dh = this.hoverTarget - this.hoverBoost;
+    const dpx = this.pointerTarget.x - this.pointerSmooth.x;
+    const dpy = this.pointerTarget.y - this.pointerSmooth.y;
+
+    let moving = false;
+    if (Math.abs(dh) > 0.004) {
+      this.hoverBoost += dh * hoverEase;
+      moving = true;
+    } else {
+      this.hoverBoost = this.hoverTarget;
+    }
+
+    if (Math.abs(dpx) > 0.003 || Math.abs(dpy) > 0.003) {
+      this.pointerSmooth.x += dpx * pointerEase;
+      this.pointerSmooth.y += dpy * pointerEase;
+      moving = true;
+    } else {
+      this.pointerSmooth.x = this.pointerTarget.x;
+      this.pointerSmooth.y = this.pointerTarget.y;
+    }
+
+    if (this.dirtyRefresh) {
+      const force = this.dirtyForceMap;
+      this.dirtyRefresh = false;
+      this.dirtyForceMap = false;
+      this.refresh(force);
+    } else {
+      if (Math.abs(dh) > 0.004 || this.hoverBoost === this.hoverTarget) {
         this._applyLiveScaleAttributes();
       }
-    };
-    this._hoverRaf = requestAnimationFrame(step);
+      this.caustics.update(this.cachedWidth, this.cachedHeight, this.options, this.pointerSmooth);
+
+      if (this.options.refractionPattern === 'ripple') {
+        const rk = `${this.pointerTarget.active ? 1 : 0}:${this.pointerSmooth.x.toFixed(2)}:${this.pointerSmooth.y.toFixed(2)}`;
+        if (rk !== this.lastRippleMapKey) {
+          this.lastRippleMapKey = rk;
+          this.refresh(false);
+        }
+      }
+    }
+
+    if (moving) {
+      this.rafId = requestAnimationFrame((nextTs) => this._tick(nextTs));
+    } else {
+      this.lastFrameTs = 0;
+    }
   }
 
   _applyLiveScaleAttributes() {
     if (!this.dispNodes || !this.cachedMap) return;
-    const boostFactor = 1 + this.hoverBoost * 0.12;
+    const boostFactor = 1 + this.hoverBoost * 0.1;
     const baseScale = this.cachedMap.maxDispPx * 2 * boostFactor;
     if (this.dispNodes.single) {
       this.dispNodes.single.setAttribute('scale', baseScale.toFixed(2));
     } else if (this.dispNodes.r) {
-      const spread = this.options.chromaticDispersion * 0.14;
-      this.dispNodes.r.setAttribute('scale', (baseScale * Math.max(0.1, 1 - spread)).toFixed(2));
+      const spread = computeSpectralSpread(this.options.chromaticDispersion);
+      this.dispNodes.r.setAttribute('scale', (baseScale * Math.max(0.5, 1 - spread)).toFixed(2));
       this.dispNodes.g.setAttribute('scale', baseScale.toFixed(2));
       this.dispNodes.b.setAttribute('scale', (baseScale * (1 + spread)).toFixed(2));
     }
   }
 
-  _scheduleRefresh(forceMap = false) {
-    if (this.rafId) return;
-    this.rafId = requestAnimationFrame(() => {
-      this.rafId = 0;
-      if (!this.destroyed) this.refresh(forceMap);
-    });
-  }
-
-  _updateCausticsOnly(w, h) {
-    if (w < 2 || h < 2) return;
-    this.causticsLayer.innerHTML = buildCausticsSVG(w, h, this.options, this.pointer);
-  }
-
   _buildSvgFilter(width, height, mapData) {
     const opts = this.options;
-    const filter = document.createElementNS(SVG_NS, 'filter');
-    filter.setAttribute('id', this.filterId);
-    filter.setAttribute('filterUnits', 'userSpaceOnUse');
-    filter.setAttribute('primitiveUnits', 'userSpaceOnUse');
-    filter.setAttribute('x', '0');
-    filter.setAttribute('y', '0');
-    filter.setAttribute('width', String(width));
-    filter.setAttribute('height', String(height));
-    filter.setAttribute('color-interpolation-filters', 'sRGB');
 
-    const flood = document.createElementNS(SVG_NS, 'feFlood');
-    flood.setAttribute('flood-color', 'rgb(128, 128, 128)');
-    flood.setAttribute('flood-opacity', '1');
-    flood.setAttribute('result', 'neutralBase');
-    filter.appendChild(flood);
+    const filter = svgEl('filter', {
+      id: this.filterId,
+      filterUnits: 'userSpaceOnUse',
+      primitiveUnits: 'userSpaceOnUse',
+      x: '0',
+      y: '0',
+      width,
+      height,
+      'color-interpolation-filters': 'sRGB'
+    });
 
-    const feImage = document.createElementNS(SVG_NS, 'feImage');
-    feImage.setAttribute('x', '0');
-    feImage.setAttribute('y', '0');
-    feImage.setAttribute('width', String(width));
-    feImage.setAttribute('height', String(height));
-    feImage.setAttribute('preserveAspectRatio', 'none');
-    feImage.setAttribute('href', mapData.dataUrl);
+    const feImage = svgEl('feImage', {
+      x: '0',
+      y: '0',
+      width,
+      height,
+      preserveAspectRatio: 'none',
+      href: mapData.dataUrl,
+      result: 'lensMap'
+    });
     feImage.setAttributeNS(XLINK_NS, 'xlink:href', mapData.dataUrl);
-    feImage.setAttribute('result', 'sdfImg');
     filter.appendChild(feImage);
 
-    const mergeMap = document.createElementNS(SVG_NS, 'feMerge');
-    mergeMap.setAttribute('result', 'lensMap');
-    const mn1 = document.createElementNS(SVG_NS, 'feMergeNode');
-    mn1.setAttribute('in', 'neutralBase');
-    const mn2 = document.createElementNS(SVG_NS, 'feMergeNode');
-    mn2.setAttribute('in', 'sdfImg');
-    mergeMap.append(mn1, mn2);
-    filter.appendChild(mergeMap);
-
-    let finalMapName = 'lensMap';
-
-    if (opts.refractionPattern === 'liquid') {
-      const baseFreq = (0.011 * opts.liquidScale).toFixed(4);
-      const turb = document.createElementNS(SVG_NS, 'feTurbulence');
-      turb.setAttribute('type', 'fractalNoise');
-      turb.setAttribute('baseFrequency', `${baseFreq} ${(Number(baseFreq) * 1.25).toFixed(4)}`);
-      turb.setAttribute('numOctaves', '2');
-      turb.setAttribute('seed', '7');
-      turb.setAttribute('result', 'rawNoise');
-      filter.appendChild(turb);
-
-      const conv = document.createElementNS(SVG_NS, 'feConvolveMatrix');
-      conv.setAttribute('in', 'rawNoise');
-      conv.setAttribute('order', '3');
-      conv.setAttribute('kernelMatrix', '1 2 1 2 4 2 1 2 1');
-      conv.setAttribute('divisor', '16');
-      conv.setAttribute('edgeMode', 'duplicate');
-      conv.setAttribute('result', 'smoothNoise');
-      filter.appendChild(conv);
-
-      const comp = document.createElementNS(SVG_NS, 'feComposite');
-      comp.setAttribute('in', 'lensMap');
-      comp.setAttribute('in2', 'smoothNoise');
-      comp.setAttribute('operator', 'arithmetic');
-      comp.setAttribute('k1', '0');
-      comp.setAttribute('k2', '0.68');
-      comp.setAttribute('k3', '0.32');
-      comp.setAttribute('k4', '0');
-      comp.setAttribute('result', 'liquidMap');
-      filter.appendChild(comp);
-      finalMapName = 'liquidMap';
-    }
-
-    const boostFactor = 1 + this.hoverBoost * 0.12;
+    const boostFactor = 1 + this.hoverBoost * 0.1;
     const baseScale = mapData.maxDispPx * 2 * boostFactor;
     this.dispNodes = {};
-    let refractedResult = 'SourceGraphic';
 
     if (opts.refraction > 0.005 && baseScale > 0.1) {
-      if (opts.chromaticDispersion > 0.02) {
-        const spread = opts.chromaticDispersion * 0.14;
-        const makeDisp = (scaleVal, resName) => {
-          const d = document.createElementNS(SVG_NS, 'feDisplacementMap');
-          d.setAttribute('in', 'SourceGraphic');
-          d.setAttribute('in2', finalMapName);
-          d.setAttribute('scale', scaleVal.toFixed(2));
-          d.setAttribute('xChannelSelector', 'R');
-          d.setAttribute('yChannelSelector', 'G');
-          d.setAttribute('result', resName);
-          return d;
-        };
-        const makeMask = (inName, matrixVals, resName) => {
-          const cm = document.createElementNS(SVG_NS, 'feColorMatrix');
-          cm.setAttribute('in', inName);
-          cm.setAttribute('type', 'matrix');
-          cm.setAttribute('values', matrixVals);
-          cm.setAttribute('result', resName);
-          return cm;
-        };
+      if (shouldUseSpectralPass(opts)) {
+        const spread = computeSpectralSpread(opts.chromaticDispersion);
+        const makeDisp = (scaleVal, resName) =>
+          svgEl('feDisplacementMap', {
+            in: 'SourceGraphic',
+            in2: 'lensMap',
+            scale: scaleVal.toFixed(2),
+            xChannelSelector: 'R',
+            yChannelSelector: 'G',
+            result: resName
+          });
 
-        const dR = makeDisp(baseScale * Math.max(0.1, 1 - spread), 'dispR');
-        const mR = makeMask('dispR', '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', 'chanR');
+        const makeMask = (inName, matrixVals, resName) =>
+          svgEl('feColorMatrix', {
+            in: inName,
+            type: 'matrix',
+            values: matrixVals,
+            result: resName
+          });
+
+        // Vivid yet smooth energy-conserving spectral bands (each channel sums to 1.00):
+        // R: 0.90 + 0.10 = 1.00 | G: 0.14 + 0.72 + 0.14 = 1.00 | B: 0.10 + 0.90 = 1.00
+        // Strong amber/cyan prism shimmer on curved bezels with soft green overlap to avoid harsh RGB splits.
+        const dR = makeDisp(baseScale * Math.max(0.5, 1 - spread), 'dispR');
+        const mR = makeMask('dispR', '0.90 0 0 0 0  0 0.14 0 0 0  0 0 0 0 0  0 0 0 1 0', 'chanR');
+
         const dG = makeDisp(baseScale, 'dispG');
-        const mG = makeMask('dispG', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', 'chanG');
+        const mG = makeMask('dispG', '0.10 0 0 0 0  0 0.72 0 0 0  0 0 0.10 0 0  0 0 0 1 0', 'chanG');
+
         const dB = makeDisp(baseScale * (1 + spread), 'dispB');
-        const mB = makeMask('dispB', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0', 'chanB');
+        const mB = makeMask('dispB', '0 0 0 0 0  0 0.14 0 0 0  0 0 0.90 0 0  0 0 0 1 0', 'chanB');
 
-        const b1 = document.createElementNS(SVG_NS, 'feBlend');
-        b1.setAttribute('in', 'chanR');
-        b1.setAttribute('in2', 'chanG');
-        b1.setAttribute('mode', 'screen');
-        b1.setAttribute('result', 'rgBlend');
+        const c1 = svgEl('feComposite', {
+          in: 'chanR',
+          in2: 'chanG',
+          operator: 'arithmetic',
+          k1: '0',
+          k2: '1',
+          k3: '1',
+          k4: '0',
+          result: 'rgSum'
+        });
 
-        const b2 = document.createElementNS(SVG_NS, 'feBlend');
-        b2.setAttribute('in', 'rgBlend');
-        b2.setAttribute('in2', 'chanB');
-        b2.setAttribute('mode', 'screen');
-        b2.setAttribute('result', 'dispersed');
+        const c2 = svgEl('feComposite', {
+          in: 'rgSum',
+          in2: 'chanB',
+          operator: 'arithmetic',
+          k1: '0',
+          k2: '1',
+          k3: '1',
+          k4: '0',
+          result: 'dispersed'
+        });
 
-        filter.append(dR, mR, dG, mG, dB, mB, b1, b2);
+        filter.append(dR, mR, dG, mG, dB, mB, c1, c2);
         this.dispNodes = { r: dR, g: dG, b: dB };
-        refractedResult = 'dispersed';
       } else {
-        const dSingle = document.createElementNS(SVG_NS, 'feDisplacementMap');
-        dSingle.setAttribute('in', 'SourceGraphic');
-        dSingle.setAttribute('in2', finalMapName);
-        dSingle.setAttribute('scale', baseScale.toFixed(2));
-        dSingle.setAttribute('xChannelSelector', 'R');
-        dSingle.setAttribute('yChannelSelector', 'G');
-        dSingle.setAttribute('result', 'displaced');
+        // Fast single-pass displacement (used when dispersion is negligible OR heavy blur >= 12px)
+        const dSingle = svgEl('feDisplacementMap', {
+          in: 'SourceGraphic',
+          in2: 'lensMap',
+          scale: baseScale.toFixed(2),
+          xChannelSelector: 'R',
+          yChannelSelector: 'G',
+          result: 'displaced'
+        });
         filter.appendChild(dSingle);
         this.dispNodes = { single: dSingle };
-        refractedResult = 'displaced';
       }
-    }
-
-    if (opts.causticStrength > 0.25 && opts.blur < 4 && refractedResult !== 'SourceGraphic') {
-      const sharpness = 0.03 * opts.causticStrength;
-      const center = (1 + sharpness * 4).toFixed(4);
-      const edge = (-sharpness).toFixed(4);
-      const acutance = document.createElementNS(SVG_NS, 'feConvolveMatrix');
-      acutance.setAttribute('in', refractedResult);
-      acutance.setAttribute('order', '3');
-      acutance.setAttribute('kernelMatrix', `0 ${edge} 0 ${edge} ${center} ${edge} 0 ${edge} 0`);
-      acutance.setAttribute('divisor', '1');
-      acutance.setAttribute('preserveAlpha', 'true');
-      acutance.setAttribute('edgeMode', 'duplicate');
-      acutance.setAttribute('result', 'polished');
-      filter.appendChild(acutance);
     }
 
     this.defsEl.replaceChildren(filter);
   }
 
-  refresh(forceMap = false) {
+  refresh(forceMap = false, forceFilter = false) {
     if (this.destroyed) return;
     this._syncSvgHostLocation();
     this._ensureOpticalLayers();
 
+    if (this.cachedWidth < 2 || this.cachedHeight < 2 || forceMap) {
+      this._measure();
+    }
+
     const opts = this.options;
-    const rect = this.el.getBoundingClientRect();
-    const width = Math.max(2, Math.round(rect.width));
-    const height = Math.max(2, Math.round(rect.height));
+    const width = Math.max(2, this.cachedWidth);
+    const height = Math.max(2, this.cachedHeight);
 
     this.el.style.borderRadius = `${opts.curvature}px`;
     const elev = opts.elevation;
@@ -776,82 +1191,83 @@ class BlorpInstance {
 
     const causticBounce =
       opts.causticStrength > 0.1
-        ? `, 0 ${Math.round(6 * elev)}px ${Math.round(18 * elev)}px -4px rgba(255, 255, 255, ${(
-            0.28 * opts.causticStrength
+        ? `, 0 ${Math.round(5 * elev)}px ${Math.round(16 * elev)}px -4px rgba(255, 255, 255, ${(
+            0.22 * opts.causticStrength
           ).toFixed(3)})`
         : '';
-    const insetDepth = `, inset 0 1px 1px rgba(255, 255, 255, ${(
-      0.45 * opts.specularIntensity
-    ).toFixed(3)}), inset 0 -2px 6px rgba(15, 23, 42, ${(
-      0.08 * opts.specularIntensity
+    const insetDepth = `, inset 0 1px 0.5px rgba(255, 255, 255, ${(
+      0.52 * opts.specularIntensity
+    ).toFixed(3)}), inset 0 -1px 4px rgba(15, 23, 42, ${(
+      0.10 * opts.specularIntensity
     ).toFixed(3)})`;
 
     this.el.style.boxShadow =
       elev > 0.01
-        ? `${sx}px ${sy}px ${Math.round(34 * elev)}px -8px rgba(12, 20, 38, ${(
-            0.24 * clamp(elev, 0, 1.5)
-          ).toFixed(3)}), 0 2px 8px rgba(12, 20, 38, ${(0.08 * elev).toFixed(3)})${causticBounce}${insetDepth}`
+        ? `${sx}px ${sy}px ${Math.round(32 * elev)}px -8px rgba(12, 20, 38, ${(
+            0.28 * clamp(elev, 0, 1.5)
+          ).toFixed(3)}), 0 2px 10px rgba(12, 20, 38, ${(0.09 * elev).toFixed(3)})${causticBounce}${insetDepth}`
         : `none${insetDepth}`;
 
     this.tintLayer.style.background = opts.tint;
 
-    const rippleKey =
-      opts.refractionPattern === 'ripple'
-        ? `${this.pointer.active ? 1 : 0}:${this.pointer.x.toFixed(2)}:${this.pointer.y.toFixed(2)}:${opts.liquidScale}`
-        : '';
-    const cacheKey = `${width}x${height}:${opts.refraction}:${opts.refractionPattern}:${opts.bezelWidth}:${opts.curvature}:${opts.domeCurve}:${opts.chromaticDispersion}:${rippleKey}`;
+    const isDynamicRipple = opts.refractionPattern === 'ripple' && this.pointerTarget.active;
+    const rippleKey = opts.refractionPattern === 'ripple'
+      ? `${this.pointerTarget.active ? 1 : 0}:${this.pointerSmooth.x.toFixed(2)}:${this.pointerSmooth.y.toFixed(2)}`
+      : '';
+    const cacheKey = `${width}x${height}:${opts.refraction.toFixed(3)}:${opts.refractionPattern}:${opts.bezelWidth}:${opts.curvature}:${opts.domeCurve.toFixed(3)}:${opts.chromaticDispersion.toFixed(2)}:${opts.liquidScale.toFixed(2)}:${rippleKey}`;
 
     if (forceMap || !this.cachedMap || cacheKey !== this.mapCacheKey) {
-      this.cachedMap = buildDisplacementMap(width, height, opts, this.pointer);
+      let mapData = !forceMap && !isDynamicRipple ? lruGet(cacheKey) : null;
+      if (!mapData) {
+        mapData = buildDisplacementMap(width, height, opts, {
+          active: this.pointerTarget.active,
+          x: this.pointerSmooth.x,
+          y: this.pointerSmooth.y
+        });
+        if (!isDynamicRipple) lruSet(cacheKey, mapData);
+      }
+      this.cachedMap = mapData;
       this.mapCacheKey = cacheKey;
+      this._buildSvgFilter(width, height, this.cachedMap);
+    } else if (forceFilter && this.cachedMap) {
       this._buildSvgFilter(width, height, this.cachedMap);
     }
 
-    const postFilters = `blur(${opts.blur}px) saturate(${(opts.saturation * 100).toFixed(
-      0
-    )}%) brightness(${(opts.brightness * 100).toFixed(0)}%)`;
+    // Apply CSS blur() + color boost FIRST on inset:0 border-radius:inherit layer:
+    // Skia natively pads its blur input AND clips output cleanly to rounded corners.
+    const blurPart = opts.blur > 0.05 ? `blur(${opts.blur}px) ` : '';
+    const preFilters = `${blurPart}saturate(${(opts.saturation * 100).toFixed(0)}%) brightness(${(opts.brightness * 100).toFixed(0)}%)`;
 
     if (SUPPORTS_SVG_BACKDROP && opts.refraction > 0.005) {
-      const fullFilter = `url(#${this.filterId}) ${postFilters}`;
+      const fullFilter = `${preFilters} url(#${this.filterId})`;
       this.refractionLayer.style.backdropFilter = fullFilter;
       this.refractionLayer.style.webkitBackdropFilter = fullFilter;
     } else {
-      this.refractionLayer.style.backdropFilter = postFilters;
-      this.refractionLayer.style.webkitBackdropFilter = postFilters;
+      this.refractionLayer.style.backdropFilter = preFilters;
+      this.refractionLayer.style.webkitBackdropFilter = preFilters;
     }
 
-    this._updateCausticsOnly(width, height);
+    this.caustics.update(width, height, opts, this.pointerSmooth);
   }
 
   update(newOptions = {}) {
     if (this.destroyed) return;
-    const prevPattern = this.options.refractionPattern;
+    const prevOpts = this.options;
     this.options = normalizeOptions({ ...this.options, ...newOptions });
 
     const needFilterRebuild =
-      prevPattern !== this.options.refractionPattern ||
-      newOptions.chromaticDispersion !== undefined ||
-      newOptions.dispersion !== undefined ||
-      newOptions.causticStrength !== undefined ||
-      newOptions.blur !== undefined ||
-      newOptions.liquidScale !== undefined;
+      prevOpts.refractionPattern !== this.options.refractionPattern ||
+      prevOpts.chromaticDispersion !== this.options.chromaticDispersion ||
+      shouldUseSpectralPass(prevOpts) !== shouldUseSpectralPass(this.options) ||
+      prevOpts.liquidScale !== this.options.liquidScale;
 
-    if (needFilterRebuild && this.cachedMap) {
-      const rect = this.el.getBoundingClientRect();
-      this._buildSvgFilter(
-        Math.max(2, Math.round(rect.width)),
-        Math.max(2, Math.round(rect.height)),
-        this.cachedMap
-      );
-    }
-    this.refresh(false);
+    this.refresh(false, needFilterRebuild);
   }
 
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.rafId);
-    cancelAnimationFrame(this._hoverRaf);
     this._ro?.disconnect();
     this._mo?.disconnect();
 
@@ -875,8 +1291,8 @@ class BlorpInstance {
 }
 
 /**
- * Enhances an existing DOM element with physical Blorp liquid glass refraction,
- * chromatic dispersion, and curved optical rim caustics.
+ * Enhances an existing DOM element with Apple-inspired Blorp liquid glass refraction,
+ * uniform edge-to-edge backdrop blur, spectral rim dispersion, and dual-arc caustics.
  * Attaches `.updateBlorp(newOptions)` and `.destroyBlorp()` directly onto the element.
  *
  * @template {HTMLElement} T
@@ -891,7 +1307,7 @@ export function applyBlorp(element, options = {}) {
   if (!(element instanceof Element)) {
     throw new TypeError('applyBlorp(element, options) requires a valid DOM Element.');
   }
-  if (/^(AREA|BASE|BR|COL|EMBED|HR|IMG|INPUT|LINK|META|PARAM|SOURCE|TRACK|WBR)$/i.test(element.tagName)) {
+  if (VOID_TAG_RE.test(element.tagName)) {
     throw new TypeError(`applyBlorp() cannot attach optical layers to void element <${element.tagName.toLowerCase()}>.`);
   }
 
@@ -903,18 +1319,11 @@ export function applyBlorp(element, options = {}) {
   const inst = new BlorpInstance(element, options);
   instanceRegistry.set(element, inst);
 
-  /**
-   * Smoothly updates any optical parameter on this element in real time.
-   * @param {BlorpOptions} [newOptions={}]
-   */
   element.updateBlorp = (newOptions = {}) => {
     inst.update(newOptions);
     return element;
   };
 
-  /**
-   * Cleanly removes SVG filters, injected optical layers, observers, and event listeners.
-   */
   element.destroyBlorp = () => {
     inst.destroy();
   };
@@ -941,7 +1350,7 @@ const BaseHTMLElement = typeof HTMLElement !== 'undefined' ? HTMLElement : class
 
 /**
  * Custom Web Component `<blorp-ui>` enabling declarative HTML usage:
- * `<blorp-ui refraction="0.6" dispersion="2.0">Click me</blorp-ui>`
+ * `<blorp-ui refraction="0.85" dispersion="1.25">Click me</blorp-ui>`
  *
  * @extends HTMLElement
  */
